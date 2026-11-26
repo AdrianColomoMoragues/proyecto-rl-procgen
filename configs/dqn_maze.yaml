@@ -1,0 +1,31 @@
+# DQN en Procgen Maze · punto de control: aprender UN nivel
+experiment: dqn_maze_nivel5
+
+agent:
+  type: dqn
+  params:                      # mismos nombres que DQNAgent (Tema 7)
+    gamma: 0.99                # descuento γ
+    learning_rate: 0.0001      # α de Adam
+    batch_size: 32             # B: transiciones por minilote (Atari: 32)
+    buffer_capacity: 50000     # N: capacidad de la memoria (~1,2 GB de RAM)
+    learning_starts: 1000      # pasos sin entrenar antes del primer minilote
+    train_freq: 1              # un paso de gradiente por cada paso de entorno
+    target_update_freq: 1000   # C: cada cuántos pasos θ̄ ← θ
+    epsilon_start: 1.0
+    epsilon_end: 0.05
+    epsilon_decay_steps: 50000 # ε ≈ 0,10 a los 150 000 pasos
+
+env:
+  env_name: maze
+  distribution_mode: easy
+
+train:
+  total_steps: 200000
+  levels: {start_level: 5, num_levels: 1}   # solo el nivel 5 (aleatorio: 40 % de éxito)
+
+seeds: [0]                     # una semilla para la prueba; después, 5
+
+eval:
+  episodes: 10                 # evaluación voraz (ε = 0) al terminar
+  train_levels: {start_level: 5, num_levels: 1}   # el nivel entrenado
+  test_levels: {start_level: 0, num_levels: 0}    # niveles nuevos (no debería generalizar)
