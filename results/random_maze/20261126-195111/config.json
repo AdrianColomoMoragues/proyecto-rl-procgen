@@ -1,0 +1,45 @@
+{
+  "config": {
+    "experiment": "random_maze",
+    "agent": {
+      "type": "random"
+    },
+    "env": {
+      "env_name": "maze",
+      "distribution_mode": "easy"
+    },
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "eval": {
+      "episodes": 100,
+      "train_levels": {
+        "start_level": 0,
+        "num_levels": 200
+      },
+      "test_levels": {
+        "start_level": 0,
+        "num_levels": 0
+      }
+    }
+  },
+  "meta": {
+    "fecha": "2026-11-26T19:51:11",
+    "git_commit": null,
+    "python": "3.10.11",
+    "sistema": "Windows-10-10.0.26300-SP0",
+    "dispositivo": "NVIDIA GeForce RTX 5080 Laptop GPU",
+    "versiones": {
+      "gymnasium": "1.4.0",
+      "numpy": "1.26.4",
+      "torch": "2.11.0+cu128",
+      "procgen": "0.10.7",
+      "yaml": "6.0.4"
+    },
+    "comando": "C:/Program Files/JetBrains/PyCharm 2026.2.3/plugins/python-ce/helpers/pycharm/_jb_pytest_runner.py C:\\proyectos\\proyecto-rl-procgen\\tests\\maze_random_test.py"
+  }
+}
