@@ -1,0 +1,30 @@
+# Probar modo humano
+python -m scripts.probar_entorno --ver                  # 5 episodios en pantalla (15 pasos/s)
+python -m scripts.probar_entorno --ver --fps 5          # más despacio
+python -m scripts.probar_entorno --ver --num-levels 1 --start-level 7 --episodios 3
+python -m scripts.probar_entorno                        # sin ventana: guarda el GIF
+
+JUEGOS DE PROCGEN (usar con --juego)
+
+bigfish    - Eres un pez: come peces más pequeños que tú y evita los más grandes para crecer.
+bossfight  - Nave contra un jefe final: esquiva sus disparos y dispárale.
+caveflyer  - Pilota una nave por cuevas, esquiva obstáculos y llega a la salida.
+chaser     - Estilo Pac-Man: recoge todas las bolas y escapa de los enemigos.
+climber    - Plataformas verticales: sube saltando y recoge estrellas.
+coinrun    - Plataformas: llega a la moneda del final esquivando sierras y enemigos.
+dodgeball  - Esquiva bolas, elimina a los enemigos lanzándoles bolas y sal.
+fruitbot   - Baja por un pasillo recogiendo fruta y evitando la comida que no es fruta.
+heist      - Laberinto con llaves de colores que abren puertas hasta llegar a la gema.
+jumper     - Plataformas con doble salto para llegar a una zanahoria.
+leaper     - Estilo Frogger: cruza carreteras y ríos.
+maze       - Laberinto: llega al queso.
+miner      - Cava bajo tierra, recoge diamantes y evita las rocas que caen.
+ninja      - Salta entre plataformas para llegar al champiñón.
+plunder    - Combate naval: hunde los barcos enemigos sin dar a los aliados.
+starpilot  - Nave de scroll lateral que dispara a enemigos.
+
+NOTAS
+- Con 4 movimientos (action_set="moves") bastan: maze, heist, chaser, miner, leaper.
+- Necesitan disparar (action_set="full"): bossfight, caveflyer, dodgeball, fruitbot, plunder, starpilot.
+- Plataformas, necesitan saltos en diagonal (action_set="full"): climber, coinrun, jumper, ninja.
+- En otros juegos, "terminated" puede significar haber perdido, no haber ganado.

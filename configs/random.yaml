@@ -1,0 +1,18 @@
+# Baseline aleatorio en Procgen Maze
+experiment: random_maze
+
+agent:
+  type: random
+
+env:
+  env_name: maze
+  distribution_mode: easy      # el modo "easy" del paper (menos cómputo)
+
+seeds: [0, 1, 2, 3, 4]         # 5 semillas: media ± desviación típica
+
+eval:
+  episodes: 100                # episodios por semilla y por conjunto de niveles
+  # Protocolo del paper en modo easy: 200 niveles de entrenamiento y test en
+  # la distribución completa (niveles ilimitados).
+  train_levels: {start_level: 0, num_levels: 200}
+  test_levels: {start_level: 0, num_levels: 0}
