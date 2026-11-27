@@ -1,0 +1,15 @@
+# Python 3.10 (Procgen 0.10.7 solo tiene versiones hasta Python 3.10)
+# La ruta del proyecto no puede tener tildes ni caracteres especiales (Procgen no carga sus imágenes)
+procgen==0.10.7
+gym==0.26.2
+gym3==0.3.3
+gymnasium==1.4.0
+numpy==1.26.4
+pyyaml==6.0.4
+imageio==2.38.0
+matplotlib==3.10.9
+pandas==2.3.3
+pytest==9.2.0
+
+# PyTorch con CUDA 12.8 (RTX serie 50), instalar aparte:
+# pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
