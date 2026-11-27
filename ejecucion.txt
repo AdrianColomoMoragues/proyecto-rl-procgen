@@ -28,3 +28,8 @@ NOTAS
 - Necesitan disparar (action_set="full"): bossfight, caveflyer, dodgeball, fruitbot, plunder, starpilot.
 - Plataformas, necesitan saltos en diagonal (action_set="full"): climber, coinrun, jumper, ninja.
 - En otros juegos, "terminated" puede significar haber perdido, no haber ganado.
+
+# test agent
+python maze_dqn_test.py
+python maze_dqn_test.py --niveles test --fps 30
+python maze_dqn_test.py --run results\dqn_maze_nivel5\20261126-212425
