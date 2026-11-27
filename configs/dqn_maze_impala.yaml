@@ -1,0 +1,32 @@
+# DQN con la red IMPALA en Procgen Maze · punto de control: aprender UN nivel
+experiment: dqn_impala_nivel5
+
+agent:
+  type: dqn
+  params:
+    network: impala            # red del paper de Procgen (antes: nature)
+    gamma: 0.99
+    learning_rate: 0.0001
+    batch_size: 128            # 4 veces más grande...
+    buffer_capacity: 50000
+    learning_starts: 1000
+    train_freq: 4              # ...y 4 veces menos a menudo: mismas transiciones por paso, más rápido
+    target_update_freq: 1000
+    epsilon_start: 1.0
+    epsilon_end: 0.05
+    epsilon_decay_steps: 50000
+
+env:
+  env_name: maze
+  distribution_mode: easy
+
+train:
+  total_steps: 200000
+  levels: {start_level: 5, num_levels: 1}
+
+seeds: [0]
+
+eval:
+  episodes: 10
+  train_levels: {start_level: 5, num_levels: 1}
+  test_levels: {start_level: 0, num_levels: 0}

@@ -40,6 +40,65 @@ class QNetwork(nn.Module):
         x = x.float() / 255.0          # uint8 0-255 -> float 0-1 (normalizar la imagen)
         return self.head(self.conv(x))
 
+class ResidualBlock(nn.Module):
+    """Bloque residual: dos convoluciones 3x3 y se suma la entrada (x + F(x))."""
+
+    def __init__(self, channels):
+        super().__init__()
+        self.conv0 = nn.Conv2d(channels, channels, kernel_size=3, padding=1)
+        self.conv1 = nn.Conv2d(channels, channels, kernel_size=3, padding=1)
+
+    def forward(self, x):
+        out = self.conv0(torch.relu(x))
+        out = self.conv1(torch.relu(out))
+        return x + out
+
+
+class ConvSequence(nn.Module):
+    """Convolución 3x3 -> max-pooling 3x3 con paso 2 (mitad de tamaño) -> 2 bloques residuales."""
+
+    def __init__(self, in_channels, out_channels):
+        super().__init__()
+        self.conv = nn.Conv2d(in_channels, out_channels, kernel_size=3, padding=1)
+        self.pool = nn.MaxPool2d(kernel_size=3, stride=2, padding=1)
+        self.res0 = ResidualBlock(out_channels)
+        self.res1 = ResidualBlock(out_channels)
+
+    def forward(self, x):
+        x = self.pool(self.conv(x))
+        return self.res1(self.res0(x))
+
+
+class ImpalaQNetwork(nn.Module):
+    """Red IMPALA (Espeholt et al., 2018), la que usa el paper de Procgen (Cobbe et al., 2020).
+
+    imagen (3, 64, 64) -> 3 secuencias con 16, 32, 32 canales: 64 -> 32 -> 16 -> 8
+                       -> densa 256 -> un Q-valor por acción
+    """
+
+    def __init__(self, n_actions, in_channels=3, depths=(16, 32, 32)):
+        super().__init__()
+        layers = []
+        channels = in_channels
+        for depth in depths:
+            layers.append(ConvSequence(channels, depth))
+            channels = depth
+        self.conv = nn.Sequential(*layers, nn.ReLU(), nn.Flatten())   # -> 32*8*8 = 2048
+        self.head = nn.Sequential(
+            nn.Linear(channels * 8 * 8, 256),
+            nn.ReLU(),
+            nn.Linear(256, n_actions),
+        )
+
+    def forward(self, x):
+        x = x.float() / 255.0
+        return self.head(self.conv(x))
+
+
+# Redes disponibles: se elige con params['network']
+NETWORKS = {'nature': QNetwork, 'impala': ImpalaQNetwork}
+
+
 class DQNAgent():
     def __init__(self, environment, params={}):
         self.env = environment
@@ -56,6 +115,7 @@ class DQNAgent():
         self.epsilon_end = params.get('epsilon_end', 0.05)
         self.epsilon_decay_steps = params.get('epsilon_decay_steps', 20000)
         self.seed = params.get('seed', None)
+        self.network = params.get('network', 'nature')       # 'nature' (Atari) o 'impala' (Procgen)
 
         # Semillas: misma semilla -> mismos pesos iniciales y mismas decisiones
         self.rng = np.random.default_rng(self.seed)
@@ -66,8 +126,9 @@ class DQNAgent():
         self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
         # Red principal Q_θ y red objetivo Q_θ̄ (clon congelado)
-        self.q_net = QNetwork(self.action_size).to(self.device)
-        self.target_net = QNetwork(self.action_size).to(self.device)
+        Network = NETWORKS[self.network]
+        self.q_net = Network(self.action_size).to(self.device)
+        self.target_net = Network(self.action_size).to(self.device)
         self.sync_target_network()
         self.target_net.eval()
 
