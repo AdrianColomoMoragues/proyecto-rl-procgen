@@ -1,0 +1,61 @@
+{
+  "config": {
+    "experiment": "dqn_impala_200niveles",
+    "agent": {
+      "type": "dqn",
+      "params": {
+        "network": "impala",
+        "gamma": 0.99,
+        "learning_rate": 0.0001,
+        "batch_size": 128,
+        "buffer_capacity": 100000,
+        "learning_starts": 5000,
+        "train_freq": 4,
+        "target_update_freq": 1000,
+        "epsilon_start": 1.0,
+        "epsilon_end": 0.05,
+        "epsilon_decay_steps": 200000
+      }
+    },
+    "env": {
+      "env_name": "maze",
+      "distribution_mode": "easy"
+    },
+    "train": {
+      "total_steps": 6000,
+      "levels": {
+        "start_level": 0,
+        "num_levels": 200
+      }
+    },
+    "seeds": [
+      0
+    ],
+    "eval": {
+      "episodes": 100,
+      "train_levels": {
+        "start_level": 0,
+        "num_levels": 200
+      },
+      "test_levels": {
+        "start_level": 0,
+        "num_levels": 0
+      }
+    }
+  },
+  "meta": {
+    "fecha": "2026-11-27T07:16:36",
+    "git_commit": "184a18d8",
+    "python": "3.10.11",
+    "sistema": "Windows-10-10.0.26300-SP0",
+    "dispositivo": "NVIDIA GeForce RTX 5080 Laptop GPU",
+    "versiones": {
+      "gymnasium": "1.4.0",
+      "numpy": "1.26.4",
+      "torch": "2.11.0+cu128",
+      "procgen": "0.10.7",
+      "yaml": "6.0.4"
+    },
+    "comando": "maze_dqn_train.py --config configs/dqn_maze_impala_200.yaml --steps 6000"
+  }
+}

@@ -1,0 +1,32 @@
+# DQN con la red IMPALA en Procgen Maze · GENERALIZACIÓN: 200 niveles (protocolo del paper)
+experiment: dqn_impala_200niveles
+
+agent:
+  type: dqn
+  params:
+    network: impala
+    gamma: 0.99
+    learning_rate: 0.0001
+    batch_size: 128
+    buffer_capacity: 100000      # el doble: más variedad de laberintos en la memoria (~2,5 GB de RAM)
+    learning_starts: 5000        # ~10-20 episodios al azar en niveles distintos antes de aprender
+    train_freq: 4
+    target_update_freq: 1000
+    epsilon_start: 1.0
+    epsilon_end: 0.05
+    epsilon_decay_steps: 200000  # 4 veces más lento: ε ≈ 0,40 a los 200 000 pasos y ≈ 0,10 a los 600 000
+
+env:
+  env_name: maze
+  distribution_mode: easy
+
+train:
+  total_steps: 1000000           # 1 millón de pasos (~1,5-2 h en la RTX 5080)
+  levels: {start_level: 0, num_levels: 200}   # 200 niveles de entrenamiento (como el paper en modo easy)
+
+seeds: [0]                       # una semilla de momento; después, más
+
+eval:
+  episodes: 100                  # ahora cada episodio es un laberinto distinto: hacen falta más episodios
+  train_levels: {start_level: 0, num_levels: 200}  # los 200 niveles vistos
+  test_levels: {start_level: 0, num_levels: 0}     # niveles nuevos (ilimitados): la prueba de generalización
