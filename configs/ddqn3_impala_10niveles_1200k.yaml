@@ -1,0 +1,35 @@
+# Double DQN + multi-step (n = 3) con la red IMPALA en Procgen Maze · 10 niveles · 1,2 M pasos (¿domina los 10?)
+experiment: ddqn3_impala_10niveles_1200k
+
+agent:
+  type: dqn
+  params:
+    network: impala
+    double_dqn: true
+    n_step: 3
+    gamma: 0.99
+    learning_rate: 0.0001
+    batch_size: 128
+    buffer_capacity: 100000
+    learning_starts: 5000
+    train_freq: 4
+    target_update_freq: 1000
+    epsilon_start: 1.0
+    epsilon_end: 0.05
+    epsilon_decay_steps: 100000  # ε ≈ 0,40 a los 100 000 pasos y ≈ 0,10 a los 300 000
+
+env:
+  env_name: maze
+  distribution_mode: easy
+
+train:
+  total_steps: 1200000           # 3 veces más que antes (~3 h a ~120 pasos/s)
+  levels: {start_level: 0, num_levels: 10}   # niveles 0-9
+
+seeds: [0]
+
+eval:
+  episodes: 100
+  epsilons: [0.0, 0.05]          # voraz y con un 5 % de acciones al azar (Mnih et al., 2015)
+  train_levels: {start_level: 0, num_levels: 10}   # los 10 niveles vistos
+  test_levels: {start_level: 0, num_levels: 0}     # niveles nuevos

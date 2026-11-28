@@ -1,0 +1,67 @@
+{
+  "config": {
+    "experiment": "ddqn3_impala_10niveles_1200k",
+    "agent": {
+      "type": "dqn",
+      "params": {
+        "network": "impala",
+        "double_dqn": true,
+        "n_step": 3,
+        "gamma": 0.99,
+        "learning_rate": 0.0001,
+        "batch_size": 128,
+        "buffer_capacity": 100000,
+        "learning_starts": 5000,
+        "train_freq": 4,
+        "target_update_freq": 1000,
+        "epsilon_start": 1.0,
+        "epsilon_end": 0.05,
+        "epsilon_decay_steps": 100000
+      }
+    },
+    "env": {
+      "env_name": "maze",
+      "distribution_mode": "easy"
+    },
+    "train": {
+      "total_steps": 1200000,
+      "levels": {
+        "start_level": 0,
+        "num_levels": 10
+      }
+    },
+    "seeds": [
+      0
+    ],
+    "eval": {
+      "episodes": 100,
+      "epsilons": [
+        0.0,
+        0.05
+      ],
+      "train_levels": {
+        "start_level": 0,
+        "num_levels": 10
+      },
+      "test_levels": {
+        "start_level": 0,
+        "num_levels": 0
+      }
+    }
+  },
+  "meta": {
+    "fecha": "2026-11-28T17:19:19",
+    "git_commit": "40c5538b",
+    "python": "3.10.11",
+    "sistema": "Windows-10-10.0.26300-SP0",
+    "dispositivo": "NVIDIA GeForce RTX 5080 Laptop GPU",
+    "versiones": {
+      "gymnasium": "1.4.0",
+      "numpy": "1.26.4",
+      "torch": "2.11.0+cu128",
+      "procgen": "0.10.7",
+      "yaml": "6.0.4"
+    },
+    "comando": "maze_dqn_train.py --config configs/ddqn3_impala_10niveles_1200k.yaml"
+  }
+}
