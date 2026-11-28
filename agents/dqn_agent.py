@@ -5,12 +5,14 @@
 """
 import math
 import time
+from collections import deque
 
 import numpy as np
 import torch
 import torch.nn as nn
 
 from agents.replay_buffer import ReplayBuffer
+
 
 class QNetwork(nn.Module):
     """Red de Mnih et al. (2015) adaptada a imágenes de 3 x 64 x 64.
@@ -39,6 +41,7 @@ class QNetwork(nn.Module):
     def forward(self, x):
         x = x.float() / 255.0          # uint8 0-255 -> float 0-1 (normalizar la imagen)
         return self.head(self.conv(x))
+
 
 class ResidualBlock(nn.Module):
     """Bloque residual: dos convoluciones 3x3 y se suma la entrada (x + F(x))."""
@@ -116,6 +119,8 @@ class DQNAgent():
         self.epsilon_decay_steps = params.get('epsilon_decay_steps', 20000)
         self.seed = params.get('seed', None)
         self.network = params.get('network', 'nature')       # 'nature' (Atari) o 'impala' (Procgen)
+        self.double_dqn = params.get('double_dqn', False)    # True: objetivo de Double DQN
+        self.n_step = params.get('n_step', 1)                # multi-step: recompensas reales antes de estimar
 
         # Semillas: misma semilla -> mismos pesos iniciales y mismas decisiones
         self.rng = np.random.default_rng(self.seed)
@@ -157,16 +162,25 @@ class DQNAgent():
         if len(self.buffer) < self.learning_starts:
             return None                                      # aún no hay datos suficientes
         # d) sortear un minilote de la memoria y pasarlo a tensores
-        states, actions, rewards, next_states, terminateds = self.buffer.sample(self.batch_size)
+        states, actions, rewards, next_states, terminateds, n_steps = self.buffer.sample(self.batch_size)
         states = torch.as_tensor(states, device=self.device)
         actions = torch.as_tensor(actions, device=self.device)
         rewards = torch.as_tensor(rewards, device=self.device)
         next_states = torch.as_tensor(next_states, device=self.device)
         terminateds = torch.as_tensor(terminateds, device=self.device)
+        discounts = self.gamma ** torch.as_tensor(n_steps, device=self.device)   # γ^n de cada fila
         # e) pasada 2: el objetivo, con la red objetivo (sin gradientes)
         with torch.no_grad():
-            next_q = self.target_net(next_states).max(dim=1)[0]
-            targets = rewards + self.gamma * next_q * (1 - terminateds)
+            if self.double_dqn:
+                # Double DQN: la red principal ELIGE la mejor acción de s'
+                # y la red objetivo la VALORA (reduce la sobreestimación del max)
+                next_actions = self.q_net(next_states).argmax(dim=1, keepdim=True)
+                next_q = self.target_net(next_states).gather(1, next_actions).squeeze(1)
+            else:
+                # DQN: la red objetivo elige y valora a la vez (max)
+                next_q = self.target_net(next_states).max(dim=1)[0]
+            # multi-step: y = (r_1 + γ r_2 + ... + γ^(n-1) r_n) + γ^n · Q(s_n) · (1 - terminated)
+            targets = rewards + discounts * next_q * (1 - terminateds)
         # e) pasada 1: la predicción Q_θ(s, a) de la acción tomada
         q_values = self.q_net(states).gather(1, actions.unsqueeze(1)).squeeze(1)
         # f) la pérdida
@@ -182,12 +196,20 @@ class DQNAgent():
         """h) θ̄ ← θ: copiar los pesos de la red principal a la red objetivo."""
         self.target_net.load_state_dict(self.q_net.state_dict())
 
+    def _push_from_window(self, window, next_state, terminated):
+        """Guarda la transición más antigua de la ventana con la suma descontada de sus recompensas."""
+        n = len(window)
+        n_step_reward = sum((self.gamma ** i) * window[i][2] for i in range(n))
+        state, action, _ = window.popleft()
+        self.buffer.push(state, action, n_step_reward, next_state, terminated, n)
+
     def train(self, total_steps):
         """Bucle de interacción de los apuntes (Código de DQN, 1 de 5), por pasos."""
         self.results = []
         print('Training started!', flush=True)
         state, info = self.env.reset(seed=self.seed)
         episode, episode_reward, losses = 0, 0.0, []
+        window = deque()   # últimas n transiciones (s, a, r) aún sin guardar (multi-step)
         for step in range(1, total_steps + 1):
             # a) elegir la acción (ε-voraz; ε decae con step)
             epsilon = self.epsilon(step)
@@ -196,7 +218,13 @@ class DQNAgent():
             next_state, reward, terminated, truncated, info = self.env.step(action)
             episode_reward += reward
             # c) guardar la transición en la memoria (terminated, no done)
-            self.buffer.push(state, action, reward, next_state, terminated)
+            #    con multi-step se guarda cuando ya se conocen n recompensas
+            window.append((state, action, reward))
+            if len(window) == self.n_step:
+                self._push_from_window(window, next_state, terminated)
+            if terminated or truncated:       # fin del episodio: guardar las que quedan
+                while window:
+                    self._push_from_window(window, next_state, terminated)
             # i) el agente sigue desde donde ha llegado
             state = next_state
             # d) a g) aprender de un minilote cada train_freq pasos
@@ -221,15 +249,18 @@ class DQNAgent():
         print("\nTraining finished!")
         return self.results
 
-    def test(self, total_episodes, seed=None):
-        """Evaluación voraz (ε = 0), igual que el test del agente aleatorio."""
+    def test(self, total_episodes, seed=None, epsilon=0.0):
+        """Evaluación con la política ε-voraz: con epsilon=0 es la voraz (por defecto).
+
+        Con un ε pequeño (0,05, como Mnih et al. 2015) se rompen los bucles de la voraz.
+        """
         results_test = []
         for episode in range(total_episodes):
             state, info = self.env.reset(seed=seed if episode == 0 else None)
             level_seed = info['level_seed']
             total_reward = 0
             while True:
-                action = self.act(state, epsilon=0.0)
+                action = self.act(state, epsilon=epsilon)
                 next_state, reward, terminated, truncated, info = self.env.step(action)
                 total_reward += reward
                 if self.env.render_mode == 'human':

@@ -76,8 +76,9 @@ def build_results_table(fig, runs):
         rows['Tiempo (min)'].append(round(s['tiempo_s'] / 60, 1) if 'tiempo_s' in s else '-')
 
     fig.add_trace(go.Table(
+        columnwidth=[3.2, 0.9, 0.8, 1.2, 1, 1, 0.9, 1, 1, 1, 1, 0.9],   # nombre de la ejecución más ancho
         header=dict(values=[f'<b>{k}</b>' for k in rows], fill_color='paleturquoise', align='left'),
-        cells=dict(values=list(rows.values()), fill_color='lavender', align='left')),
+        cells=dict(values=list(rows.values()), fill_color='lavender', align='left', height=28)),
         row=1, col=1)
 
 
@@ -100,8 +101,8 @@ def build_results_graph(fig, runs, baseline):
     fig.update_yaxes(title_text=f'Éxito (media de {AVG_WINDOW} episodios)', range=[0, 1.05], row=2, col=1)
     fig.update_yaxes(title_text=f'Pasos por episodio (media de {AVG_WINDOW})', range=[0, 510], row=3, col=1)
     fig.update_xaxes(title_text='Pasos de entorno', row=3, col=1)
-    fig.update_layout(title='DQN en Procgen Maze · entrenamiento', width=1600, height=1300,
-                      font=dict(size=14))
+    fig.update_layout(title='DQN en Procgen Maze · entrenamiento', width=1600,
+                      height=1100 + 45 * len(runs), font=dict(size=14))
 
 
 def build_results_html(min_steps=0):
@@ -109,7 +110,9 @@ def build_results_html(min_steps=0):
     if not runs:
         print('No hay ejecuciones de DQN con train.csv en results/')
         return
-    fig = make_subplots(rows=3, cols=1, vertical_spacing=0.06, row_heights=[0.2, 0.4, 0.4],
+    table_share = min(0.45, 0.08 + 0.045 * len(runs))   # la tabla crece con el número de ejecuciones
+    fig = make_subplots(rows=3, cols=1, vertical_spacing=0.06,
+                        row_heights=[table_share, (1 - table_share) / 2, (1 - table_share) / 2],
                         specs=[[{'type': 'table'}], [{'type': 'scatter'}], [{'type': 'scatter'}]])
     build_results_table(fig, runs)
     build_results_graph(fig, runs, random_baseline())

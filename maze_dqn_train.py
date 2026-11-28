@@ -22,6 +22,9 @@ from utils.config import load_config
 from utils.evaluation import summarize, summarize_seeds
 from utils.results import CSVLogger, make_run_dir, save_config, save_json
 
+def eval_key(split, epsilon):
+    """Nombre en summary.json: 'train'/'test' para la voraz y 'train_eps0.05'... para ε > 0."""
+    return split if epsilon == 0 else f'{split}_eps{epsilon}'
 
 def train_dqn(config_file='configs/dqn_maze.yaml', total_steps=None):
     config = load_config(config_file)
@@ -33,7 +36,7 @@ def train_dqn(config_file='configs/dqn_maze.yaml', total_steps=None):
     print('Resultados en', run_dir)
 
     splits = {'train': config['eval']['train_levels'], 'test': config['eval']['test_levels']}
-    eval_per_seed = {split: [] for split in splits}
+    eval_per_seed = {}   # 'train', 'test' (voraz) y 'train_eps0.05', 'test_eps0.05'...
     train_per_seed = []
     start = time.time()
 
@@ -55,26 +58,28 @@ def train_dqn(config_file='configs/dqn_maze.yaml', total_steps=None):
             train_per_seed.append({'episodes': len(results_train),
                                    'final_success_rate': float(np.mean([r['success'] for r in last]))})
 
-            # 2) Evaluar en modo voraz (ε = 0) en cada conjunto de niveles
-            for split, levels in splits.items():
-                agent.env = gym.make('Procgen-v0', **config['env'], **levels)
-                print(f'test voraz | {split}')
-                results_test = agent.test(total_episodes=config['eval']['episodes'], seed=seed)
-                agent.env.close()
-                for result in results_test:
-                    eval_log.write({'split': split, 'seed': seed, **result})
-                eval_per_seed[split].append(summarize(results_test))
+            # 2) Evaluar en cada conjunto de niveles: voraz (ε = 0) y con ε pequeño
+            for epsilon in config['eval'].get('epsilons', [0.0]):
+                for split, levels in splits.items():
+                    agent.env = gym.make('Procgen-v0', **config['env'], **levels)
+                    print(f'test ε = {epsilon} | {split}')
+                    results_test = agent.test(total_episodes=config['eval']['episodes'],
+                                              seed=seed, epsilon=epsilon)
+                    agent.env.close()
+                    for result in results_test:
+                        eval_log.write({'split': split, 'epsilon': epsilon, 'seed': seed, **result})
+                    eval_per_seed.setdefault(eval_key(split, epsilon), []).append(summarize(results_test))
 
     summary = {'train_final': summarize_seeds(train_per_seed)}
-    for split in splits:
-        summary[split] = summarize_seeds(eval_per_seed[split])
+    for key, per_seed in eval_per_seed.items():
+        summary[key] = summarize_seeds(per_seed)
     summary['tiempo_s'] = round(time.time() - start, 1)
     save_json(run_dir / 'summary.json', summary)
 
-    print('\nResumen de la evaluación voraz (media ± desviación entre semillas)')
-    for split in splits:
-        s = summary[split]
-        print(f"{split:5}: éxito {s['success_rate']['mean']:.1%} ± {s['success_rate']['std']:.1%} | "
+    print('\nResumen de la evaluación (media ± desviación entre semillas)')
+    for key in eval_per_seed:
+        s = summary[key]
+        print(f"{key:13}: éxito {s['success_rate']['mean']:.1%} ± {s['success_rate']['std']:.1%} | "
               f"pasos {s['mean_steps']['mean']:.0f} ± {s['mean_steps']['std']:.0f}")
     print('Tiempo:', summary['tiempo_s'], 's')
 
