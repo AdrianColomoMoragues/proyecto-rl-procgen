@@ -10,14 +10,22 @@ Formato de cada día: **Qué hemos hecho · Decisiones · Problemas y soluciones
 | Jueves 26 nov (mañana y tarde) | Wrapper a Gymnasium, infraestructura de experimentos y baseline aleatorio |
 | Jueves 26 nov (noche) | Repositorio en GitHub y DQN con la red de Atari: **no aprende** |
 | Viernes 27 nov (mañana) | DQN con la red IMPALA: **aprende el nivel 5** (punto de control superado) |
+| Viernes 27 nov (resto) | Ver jugar al agente (`maze_dqn_test.py`) y configuración de 200 niveles |
+| Sábado 28 nov | 200 niveles (**no generaliza**), gráficas, Double DQN, multi-step, evaluación con ε y comparación con 10 niveles |
+| Chuleta de comandos | Todos los comandos del proyecto y para qué sirve cada uno |
 
-**Estado al 27 nov**
+**Estado al 28 nov**
 
-| Agente | Nivel 5: éxito (voraz) | Nivel 5: pasos | Niveles nuevos: éxito |
-|---|---|---|---|
-| Aleatorio | 40 % | 263 | 57,4 % ± 3,8 (5 semillas) |
-| DQN · red de Atari (Nature CNN) | 0 % | 500 | — |
-| **DQN · red IMPALA** | **100 %** | **20** | 0 % (entrenado con un solo nivel) |
+| Agente | Niveles de entrenamiento | Éxito voraz (vistos) | Pasos en los éxitos | Éxito voraz (nuevos) | Éxito ε = 0,05 (nuevos) |
+|---|---|---|---|---|---|
+| Aleatorio | 200 | 54,0 % ± 4,4 | 112 | 57,4 % ± 3,8 | — |
+| DQN · red de Atari | 1 (nivel 5) | 0 % | — | — | — |
+| **DQN · red IMPALA** | 1 (nivel 5) | **100 %** | **20** | 0 % | — |
+| DQN · IMPALA | 10 | 46 % (4 de 10 niveles) | 16 | 1 % | 16 % |
+| **Double DQN + multi-step (n = 3) · IMPALA** | 10 | 43 % (**5 de 10 niveles**) | 12 | **7 %** | **22 %** |
+| DQN · IMPALA | 200 | 29 % | 2,6 | 19 % | — |
+
+Todas las filas de DQN son de una sola semilla (la 0). El aleatorio, de 5.
 
 ---
 
@@ -458,6 +466,357 @@ python -c "import pandas as pd, glob; f = sorted(glob.glob(r'results\dqn_impala_
 
 ---
 
+### Viernes 27 nov (resto del día) · Ver jugar al agente y preparar los 200 niveles
+
+**Qué hemos hecho**
+
+#### 1. Ver jugar al agente entrenado (`maze_dqn_test.py`, paso 3.8)
+
+Equivale a `lunar_lander_test.py` de la práctica 2. Carga el modelo de una ejecución (`models/dqn_seed0.pt`) y juega en una ventana (`render_mode="human"`) con la política voraz. No entrena nada. Sirve para comprobar a simple vista que ha aprendido y para enseñarlo en la exposición.
+
+```powershell
+python maze_dqn_test.py                                                   # última ejecución de IMPALA, nivel 5: va directo al queso en 20 pasos
+python maze_dqn_test.py --niveles test --fps 30                           # laberintos nuevos: se le ve perdido (memorizó el nivel 5)
+python maze_dqn_test.py --run results\dqn_maze_nivel5\20261126-212425     # red de Atari: empuja contra la pared
+```
+
+Por qué cada uno: el primero confirma el 100 % del nivel 5; el segundo enseña por qué hace falta entrenar con muchos niveles (sobreajuste); el tercero muestra el fallo de la red de Atari que vimos en el diagnóstico.
+
+#### 2. Configuración de generalización: `configs/dqn_maze_impala_200.yaml`
+
+Protocolo del paper en modo `easy`: **200 niveles de entrenamiento**, evaluación en niveles nuevos. Respecto al YAML del nivel 5 cambian:
+
+| Parámetro | Nivel 5 | 200 niveles | Por qué |
+|---|---|---|---|
+| `total_steps` | 200 000 | **1 000 000** | Hay que aprender 200 laberintos, no uno |
+| `buffer_capacity` | 50 000 | **100 000** | Más variedad de laberintos en la memoria (~2,5 GB de RAM) |
+| `learning_starts` | 1000 | **5000** | 10–20 episodios al azar en niveles distintos antes de aprender |
+| `epsilon_decay_steps` | 50 000 | **200 000** | Explorar más tiempo (ε ≈ 0,40 a los 200 000 pasos) |
+| `eval.episodes` | 10 | **100** | Cada episodio es un laberinto distinto: hacen falta más para que la media sea fiable |
+
+```powershell
+python maze_dqn_train.py --config configs/dqn_maze_impala_200.yaml --steps 3000   # prueba corta: comprueba que el YAML y las carpetas funcionan
+python maze_dqn_train.py --config configs/dqn_maze_impala_200.yaml                # entrenamiento completo (se lanzó el sábado 28 a las 08:10, ~2,5 h)
+```
+
+La prueba corta quedó en `results/dqn_impala_200niveles/20261127-071636/`.
+
+#### 3. Repositorio
+
+`requirements.txt` actualizado y subido. Los comandos de Git que usamos (y para qué sirve cada uno) están en la chuleta de comandos, al final de los días.
+
+#### 4. Consulta sobre la red IMPALA y ResNet
+
+- IMPALA **ya es una ResNet pequeña** (6 bloques residuales, ~623 000 parámetros), pensada para imágenes de 64 × 64.
+- Una ResNet-18 estándar tiene ~11 millones de parámetros y reduce la imagen a 2 × 2. Sería mucho más lenta y con pocos datos sobreajusta más.
+- Si sobra tiempo, la ampliación más barata y con bibliografía detrás es una **IMPALA más ancha** (canales ×2 o ×4). Cobbe et al. (2020) muestran que mejora la generalización en Procgen.
+
+**Decisiones**
+
+| Decisión | Motivo |
+|---|---|
+| Script aparte para ver al agente (`maze_dqn_test.py`) | Como `lunar_lander_test.py`; separa entrenar de mirar |
+| 200 niveles, 1 M de pasos, una semilla de momento | Protocolo del paper; primero ver si aprende antes de gastar 5 semillas |
+| Ampliación posible: IMPALA ×2 / ×4 | Experimento barato (un parámetro) y respaldado por el paper |
+| Ampliación posible: otro juego de Procgen (heist o chaser) con el mismo agente | Solo cuando todo lo obligatorio esté terminado |
+
+**Siguiente paso**
+
+Lanzar el entrenamiento de 200 niveles y analizarlo.
+
+---
+
+### Sábado 28 nov · 200 niveles, Double DQN, multi-step y comparación con 10 niveles
+
+**Qué hemos hecho** (en orden de implementación)
+
+#### 1. Resultado con 200 niveles: **no generaliza**
+
+`python maze_dqn_train.py --config configs/dqn_maze_impala_200.yaml` → `results/dqn_impala_200niveles/20261128-080959/` (1 000 000 de pasos, 3392 episodios, 8850 s ≈ 2 h 28 min, ≈ 113 pasos/s).
+
+Curva de entrenamiento (`train.csv`, media por bloques de 100 000 pasos):
+
+| Pasos | Éxito | Pasos por episodio | ε |
+|---|---|---|---|
+| 0–100k | 0,52 | 302 | 0,80 |
+| 100k–200k | 0,52 | 281 | 0,50 |
+| 200k–300k | 0,48 | 297 | 0,32 |
+| 300k–400k | 0,48 | 290 | 0,22 |
+| 400k–500k | 0,52 | 268 | 0,15 |
+| 500k–600k | 0,44 | 302 | 0,11 |
+| 600k–700k | 0,48 | 288 | 0,09 |
+| 700k–800k | 0,40 | 318 | 0,07 |
+| 800k–900k | 0,44 | 303 | 0,06 |
+| 900k–1M | 0,44 | 303 | 0,06 |
+
+Evaluación voraz (`summary.json`, 100 episodios):
+
+| | Éxito | Pasos en los éxitos |
+|---|---|---|
+| 200 niveles vistos | 29 % | **2,6** |
+| Niveles nuevos | 19 % | **2,0** |
+| Aleatorio (referencia) | 54 % / 57 % | 112 / 126 |
+
+**Qué está pasando**
+
+1. **Se queda en el nivel del aleatorio** durante todo el millón de pasos (~50 %), y **empeora al bajar ε**: cuanto más usa lo aprendido y menos explora, peor lo hace.
+2. **Solo llega cuando el queso está a 2 o 3 pasos.** Lo único que ha aprendido es "si el queso está al lado, ve hacia él". El valor del queso **no se ha propagado** a los estados lejanos.
+3. **La política voraz se queda en bucle.** Es determinista en un entorno determinista: si en un estado elige → contra una pared, la imagen no cambia y vuelve a elegir → hasta agotar los 500 pasos.
+4. **Por qué en 1 nivel sí y en 200 no:** con un nivel basta memorizar un laberinto; con 200 hay que aprender una regla general desde imágenes y con recompensa escasa. El paper usa 25 millones de pasos y PPO; nosotros, 1 millón con DQN.
+
+```powershell
+python -c "import pandas as pd; d = pd.read_csv(r'results\dqn_impala_200niveles\20261128-080959\train.csv'); d['bloque'] = d['step'] // 100000; print(d.groupby('bloque')[['success', 'steps', 'epsilon']].mean().round(2))"
+type results\dqn_impala_200niveles\20261128-080959\summary.json
+python maze_dqn_test.py --run results\dqn_impala_200niveles\20261128-080959 --episodios 5 --fps 15                  # se ven los bucles
+python maze_dqn_test.py --run results\dqn_impala_200niveles\20261128-080959 --niveles test --episodios 5 --fps 15
+python -m scripts.probar_entorno --ver --num-levels 200 --start-level 0 --episodios 5 --fps 15                      # el aleatorio en los mismos 200 niveles, para comparar
+```
+
+Por qué: la curva por bloques dice si aprende con el tiempo; el `summary.json` da la evaluación voraz; ver los episodios en pantalla confirma el bucle; y el aleatorio en los mismos niveles es la referencia visual.
+
+#### 2. Gráficas como en la práctica 2 (`plot_results_html.py`)
+
+Equivale a `plot_results_html.py` de la práctica 2. Lee **todas** las ejecuciones de `results/*/<fecha-hora>/` que tengan `train.csv` y genera `results/dqn_experiments.html` con:
+
+1. una tabla con los hiperparámetros y la evaluación voraz de cada ejecución;
+2. el éxito en el entrenamiento (media móvil de 50 episodios) frente a los pasos, con la línea del aleatorio;
+3. los pasos por episodio (media móvil de 50) frente a los pasos.
+
+```powershell
+pip install plotly
+python plot_results_html.py                         # todas las ejecuciones de más de 10 000 pasos
+python plot_results_html.py --min-steps 100000      # solo los entrenamientos largos
+```
+
+Por qué `--min-steps`: para no llenar la gráfica con las pruebas cortas de 3000 pasos. Por qué `include_plotlyjs='cdn'`: plotly se descarga de internet al abrir el HTML y el archivo pesa menos de 0,5 MB en lugar de ~4 MB.
+
+Con las tres primeras curvas ya se ve la historia: Atari plana (no ve al ratón), IMPALA en el nivel 5 sube del 40 % al 100 % y IMPALA con 200 niveles se queda pegada al aleatorio.
+
+#### 3. Plan de mejora (todo son variantes de DQN de los apuntes)
+
+| Paso | Mejora | Qué ataca | Base |
+|---|---|---|---|
+| 5.1 | **Double DQN** | La sobreestimación de Q (el `max` elige valores inflados por el ruido). Además es el **segundo método** que pide la guía | Tema 7, "Variantes de DQN"; van Hasselt et al. (2016) |
+| 5.2 | **Multi-step (n pasos)** | Que la recompensa no viaja hacia atrás: con n pasos retrocede n estados por actualización en vez de 1 | Tema 7, "Variantes de DQN"; Hessel et al. (2018); Sutton y Barto (2018), cap. 7 |
+| 5.3 | **Evaluación con ε = 0,05** además de la voraz | Los bucles de la política voraz | Mnih et al. (2015) evalúan así en Atari |
+| 5.4 | **10 niveles**: DQN frente a Double DQN + multi-step | Comprobar que mejora antes de gastar una noche (~1 h cada uno) | — |
+| 5.5 | **200 niveles** con la mejor versión y 2 M de pasos | Generalización | Cobbe et al. (2020) |
+
+#### 4. Paso 5.1 · Double DQN (`agents/dqn_agent.py`)
+
+Un hiperparámetro nuevo, `double_dqn` (por defecto `False`), y un `if` en `update` al calcular el objetivo:
+
+| | Objetivo y |
+|---|---|
+| DQN | y = r + γ · **max**ₐ' Q_θ̄(s', a') · (1 − terminated): la red objetivo **elige y valora** |
+| Double DQN | a* = argmaxₐ' Q_θ(s', a'); y = r + γ · Q_θ̄(s', a*) · (1 − terminated): la red principal **elige** y la objetivo **valora** |
+
+Al separar quién elige de quién valora, el error de una red no se suma al de la otra y se reduce la sobreestimación.
+
+#### 5. Paso 5.2 · Multi-step (`agents/replay_buffer.py`, `agents/dqn_agent.py`)
+
+En vez de guardar (s, a, r, s'), se guarda la suma de las **n recompensas reales** siguientes y el estado **n pasos después**:
+
+y = (r₁ + γ r₂ + … + γⁿ⁻¹ rₙ) + γⁿ · Q(sₙ) · (1 − terminated)
+
+Con n = 1 es exactamente DQN (y el objetivo TD de Q-learning del Tema 6).
+
+| Cambio | Dónde | Qué hace |
+|---|---|---|
+| `push(..., terminated, n_steps=1)` | `ReplayBuffer` | Guarda también cuántos pasos se sumaron; por defecto 1, así lo anterior sigue funcionando |
+| `sample` devuelve 6 arrays | `ReplayBuffer` | El sexto es `n_steps` (`float32`) |
+| `self.n_step = params.get('n_step', 1)` | `DQNAgent.__init__` | Nuevo hiperparámetro |
+| `window = deque()` en `train` | `DQNAgent.train` | Las últimas n transiciones (s, a, r) que aún no se pueden guardar porque faltan recompensas |
+| `_push_from_window(window, next_state, terminated)` | `DQNAgent` | Suma descontada de la ventana, saca la más antigua y la guarda con su `n` |
+| Al acabar el episodio, `while window:` | `DQNAgent.train` | Vacía la ventana con transiciones más cortas (n−1, n−2… pasos) para no perder el final del episodio, que es donde está el queso |
+| `discounts = γ ** n_steps` | `DQNAgent.update` | Cada fila se descuenta con su propio γⁿ |
+
+Estos cambios en `dqn_agent.py` y `replay_buffer.py` los aplicó Claude directamente en la carpeta, igual que `tests/test_dqn_agent.py` (12 tests con un entorno de juguete, `LineaEnv`: recompensa 1 en cada paso y fin en el paso 5):
+
+- n = 1 → 5 transiciones con recompensa 1, igual que DQN;
+- n = 3 con γ = 0,5 → 1 + 0,5 + 0,25 = **1,75** y el estado 3 pasos después; al final, **1,5** (2 pasos) y **1,0** (1 paso);
+- si el episodio acaba por tiempo, ninguna transición se marca como `terminated`;
+- siempre una transición por paso, sea cual sea n;
+- número de parámetros de las dos redes (602 788 y 623 172);
+- `update` funciona en las 4 combinaciones (DQN / Double, n = 1 / n = 3).
+
+```powershell
+pytest
+```
+→ **50 passed** (26 wrapper + 12 aleatorio + 12 DQN). Serían 60 con `tests/test_utils.py`, que falta en la carpeta (ver problemas).
+
+#### 6. Paso 5.3 · Evaluación también con ε = 0,05
+
+- `DQNAgent.test(total_episodes, seed=None, epsilon=0.0)`: nuevo argumento `epsilon`. Con 0 es la voraz de siempre.
+- `maze_dqn_train.py`: lee `eval.epsilons` del YAML (por defecto `[0.0]`, así los YAML antiguos funcionan igual) y evalúa cada split con cada ε. `eval.csv` lleva una columna `epsilon`; `summary.json` guarda `train` y `test` (voraz) y además `train_eps0.05` y `test_eps0.05`.
+- `maze_dqn_test.py`: tres opciones nuevas, `--epsilon`, `--sin-ventana` (solo números, rápido) y `--experimento` (coge la última ejecución de ese experimento).
+
+```powershell
+python maze_dqn_test.py --experimento dqn_impala_200niveles --sin-ventana --episodios 100
+python maze_dqn_test.py --experimento dqn_impala_200niveles --sin-ventana --episodios 100 --epsilon 0.05
+python maze_dqn_test.py --experimento dqn_impala_200niveles --sin-ventana --episodios 100 --niveles test --epsilon 0.05
+```
+
+Por qué: comprobar, sin volver a entrenar, si el modelo de 200 niveles había aprendido algo y lo hundían los bucles (si con ε = 0,05 sube claramente) o si de verdad no aprendió. Los números de esta prueba no se guardaron (ver siguiente paso).
+
+#### 7. Paso 5.4 · 10 niveles: DQN frente a Double DQN + multi-step
+
+Dos YAML **idénticos salvo 3 líneas** (`experiment`, `double_dqn`, `n_step`): niveles 0–9, 400 000 pasos, ε con decaimiento 100 000 (≈ 0,40 a los 100 000 pasos y ≈ 0,07 al final), buffer 100 000, `learning_starts` 5000, evaluación con 100 episodios y `epsilons: [0.0, 0.05]`.
+
+```powershell
+python maze_dqn_train.py --config configs/dqn_impala_10niveles.yaml; python maze_dqn_train.py --config configs/ddqn3_impala_10niveles.yaml
+python plot_results_html.py
+```
+
+Por qué así: el `;` encadena los dos entrenamientos para dejarlos solos (portátil enchufado y sin suspensión). Al acabar, la gráfica los pone junto a los anteriores.
+
+**Resultados** (1 semilla, 100 episodios por evaluación):
+
+| | DQN | **Double DQN + multi-step (n = 3)** |
+|---|---|---|
+| Carpeta | `dqn_impala_10niveles/20261128-131053` | `ddqn3_impala_10niveles/20261128-144729` |
+| Episodios de entrenamiento | 1196 | 1479 |
+| Éxito en el último 10 % del entrenamiento | 47 % | **64 %** |
+| Voraz, 10 niveles vistos | **46 %** | 43 % |
+| Voraz, niveles nuevos | 1 % | **7 %** |
+| ε = 0,05, 10 niveles vistos | 56 % | 54 % |
+| ε = 0,05, niveles nuevos | 16 % | **22 %** |
+| Niveles resueltos (voraz) | 4 de 10 (2, 3, 8, 9) | **5 de 10 (0–4)** |
+| Niveles resueltos (ε = 0,05) | 5 de 10 (también el 0) | **6 de 10 (también el 5)** |
+| Tiempo | 5790 s (97 min, 69 pasos/s) | 4407 s (73 min, 91 pasos/s) |
+
+Éxito voraz por nivel (`eval.csv`, split `train`, entre 7 y 16 episodios por nivel; entre paréntesis, pasos):
+
+| Nivel | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| DQN | 0 | 0 | 1 (3 p.) | 1 (16 p.) | 0 | 0 | 0 | 0 | 1 (21 p.) | 1 (18 p.) |
+| Double + n = 3 | 1 (1 p.) | 1 (23 p.) | 1 (3 p.) | 1 (16 p.) | 1 (22 p.) | 0 | 0 | 0 | 0 | 0 |
+
+Curva de entrenamiento (éxito por bloques de 50 000 pasos):
+
+| Pasos (miles) | 0–50 | 50–100 | 100–150 | 150–200 | 200–250 | 250–300 | 300–350 | 350–400 |
+|---|---|---|---|---|---|---|---|---|
+| DQN | 0,31 | 0,36 | 0,26 | 0,42 | 0,45 | 0,46 | 0,40 | **0,49** (estancado) |
+| Double + n = 3 | 0,27 | 0,36 | 0,42 | 0,49 | 0,50 | 0,59 | 0,59 | **0,62** (sigue subiendo) |
+
+```powershell
+python -c "import pandas as pd; [print(f, pd.read_csv(f).assign(b=lambda d: d.step // 50000).groupby('b')['success'].mean().round(2).tolist()) for f in [r'results\dqn_impala_10niveles\20261128-131053\train.csv', r'results\ddqn3_impala_10niveles\20261128-144729\train.csv']]"
+python -c "import pandas as pd; e = pd.read_csv(r'results\ddqn3_impala_10niveles\20261128-144729\eval.csv'); print(e[e.split == 'train'].groupby(['epsilon', 'level_seed'])['success'].mean().unstack(0))"
+```
+
+Por qué: el primero da la curva por bloques de las dos versiones; el segundo, qué niveles resuelve cada una (cambiad la carpeta para ver DQN).
+
+**Qué nos dice esto**
+
+1. **Cada nivel se resuelve al 100 % o al 0 %.** La política es determinista: en los niveles aprendidos llega siempre, y en los demás se queda en bucle. Las medias del 43–46 % no significan que llegue a veces: **domina 4 o 5 laberintos y los demás no**.
+2. **Double DQN + multi-step aprende más y no había terminado de aprender**: su curva sigue subiendo a los 400 000 pasos y la de DQN está estancada. En la voraz salen parecidos (43 % frente a 46 %), pero resuelve un nivel más y generaliza algo mejor (7 % y 22 % frente a 1 % y 16 %).
+3. **Con ε = 0,05 sube unos 10 puntos.** Los bucles eran parte del problema, pero no todo: aun con ε, la mitad de los niveles no los resuelve.
+4. **En niveles nuevos sigue muy por debajo del aleatorio** (7–22 % frente a 57 %). Con 10 niveles memoriza los que ha visto y no aprende a resolver laberintos en general: la conclusión del paper.
+5. **Ha ido más lento** (69–91 pasos/s, frente a 178 en el nivel 5 y 113 con 200 niveles). Pendiente de investigar, porque condiciona los entrenamientos largos.
+
+#### 8. Arreglo de la tabla de la gráfica
+
+La tabla de `dqn_experiments.html` salía cortada (solo se veían 2 de las 5 filas). Arreglado en `plot_results_html.py` (lo aplicó Claude): la altura de la tabla crece con el número de ejecuciones (`table_share`), la figura también (`height = 1100 + 45 · ejecuciones`) y la columna del nombre es más ancha (`columnwidth`).
+
+**Decisiones**
+
+| Decisión | Motivo |
+|---|---|
+| Atacar el fallo de 200 niveles con variantes de DQN de los apuntes (Double, multi-step) | Tienen base en el Tema 7 y Double DQN es el segundo método que pide la guía |
+| Probar primero con 10 niveles (~1 h) | Saber si las mejoras funcionan antes de gastar una noche con 200 |
+| Evaluar siempre voraz **y** con ε = 0,05 | Separar "no ha aprendido" de "ha aprendido pero se queda en bucle" (como Mnih et al., 2015) |
+| `double_dqn` y `n_step` como hiperparámetros con valores por defecto (`False`, 1) | Los YAML antiguos dan el mismo resultado; comparar es cambiar 2 líneas |
+| Al final del episodio, guardar las ventanas cortas del multi-step | Si no, se perderían las últimas n−1 transiciones, que son las que llevan el queso |
+| La versión que seguimos es **Double DQN + multi-step (n = 3)** | Resuelve más niveles, generaliza algo mejor y su curva aún sube |
+| Gráficas en HTML con plotly, como la práctica 2 | Misma forma de presentar resultados que la asignatura; interactivo para la exposición |
+| Tabla de resultados por nivel además de las medias | Las medias esconden que cada nivel es 0 o 100 % |
+
+**Problemas y soluciones**
+
+| Problema | Causa | Solución |
+|---|---|---|
+| **DQN no generaliza con 200 niveles** (29 % voraz, por debajo del aleatorio) | El valor del queso no se propaga lejos y la política voraz entra en bucle | Plan 5.1–5.5: Double DQN, multi-step, evaluación con ε, prueba con 10 niveles |
+| `maze_dqn_test.py` no aceptaba `--epsilon`, `--sin-ventana` ni `--experimento` | Claude dijo que enviaba el archivo completo y no llegó a hacerlo | Claude lo escribió directamente en la carpeta |
+| Los 12 tests del multi-step no estaban | Se anunciaron y no se enviaron | Claude creó `tests/test_dqn_agent.py` |
+| `pytest` da 50 passed y no 60 | Falta `tests/test_utils.py` (los 10 tests de la infraestructura del 26 nov) | Pendiente: recuperarlo de los archivos del paso 1 |
+| La tabla de la gráfica salía cortada | Altura fija de la tabla en la figura | Altura y anchos según el número de ejecuciones |
+| El entrenamiento va más lento (69–91 pasos/s) | Sin investigar todavía (posibles: memoria más grande, multi-step en Python, el portátil) | Pendiente antes del próximo entrenamiento largo |
+| La línea 2 de `configs/dqn_impala_10niveles.yaml` dice "Double DQN + multi-step" | Comentario copiado del otro YAML | Borrar esa línea (los parámetros están bien: `double_dqn: false`, `n_step: 1`) |
+| `plotly` no está en `requirements.txt` (solo en un comentario) | Se instaló después | Añadir `plotly==<versión>` (`pip show plotly`) |
+
+**Siguiente paso**
+
+1. Apuntar los números de la prueba con ε = 0,05 del modelo de 200 niveles (los tres comandos del punto 6).
+2. Investigar por qué ha bajado la velocidad (de 178 a 69–91 pasos/s).
+3. Double DQN + multi-step con los mismos 10 niveles y **más pasos** (~1,2 M, una noche), para ver si llega a dominar los 10 laberintos.
+4. Después, 50 y 200 niveles (experimento "número de niveles" del paper) y 5 semillas.
+5. Recuperar `tests/test_utils.py`, añadir `plotly` a `requirements.txt` y hacer commit de lo de hoy.
+
+---
+
+## Chuleta de comandos
+
+Todos se ejecutan desde la raíz del proyecto (`C:\proyectos\proyecto-rl-procgen`) con el `.venv` activado.
+
+### Entorno y tests
+
+| Comando | Qué hace | Por qué |
+|---|---|---|
+| `.venv\Scripts\activate` | Activa el entorno de Python 3.10 | Procgen solo funciona con Python ≤ 3.10 |
+| `pip install -r requirements.txt` | Instala las versiones fijadas | Que los resultados se puedan reproducir |
+| `pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128` | PyTorch con CUDA 12.8 | La RTX 5080 necesita CUDA ≥ 12.8 |
+| `pytest` | Ejecuta todos los tests (`tests/`) | Comprobar que nada se ha roto antes de entrenar |
+| `python -m scripts.probar_entorno --ver` | 5 episodios al azar en una ventana | Ver el entorno antes de programar nada |
+| `python -m scripts.probar_entorno --ver --num-levels 1 --start-level 7 --episodios 3` | Un nivel concreto | Elegir el nivel del punto de control |
+| `python -m scripts.probar_entorno --juego heist --ver` | Otro juego de Procgen | Ver los juegos de la posible ampliación |
+| `python -m scripts.probar_entorno` | Sin ventana: guarda un GIF en `results/gifs/` | Para la memoria y la exposición |
+
+Teclas de la ventana: **P** pausa, **S** paso a paso, **F** rápido, **O** oculta la ayuda.
+
+### Experimentos
+
+| Comando | Qué hace | Por qué |
+|---|---|---|
+| `python maze_random_test.py` | Baseline aleatorio (5 semillas × 100 episodios) | La referencia que debe superar DQN |
+| `python maze_dqn_train.py --config <yaml> --steps 3000` | Entrenamiento corto | Comprobar el YAML y las carpetas antes de un entrenamiento largo |
+| `python maze_dqn_train.py --config configs/dqn_maze.yaml` | DQN, red de Atari, nivel 5 | Comparación: no aprende |
+| `python maze_dqn_train.py --config configs/dqn_maze_impala.yaml` | DQN, red IMPALA, nivel 5 | Punto de control: aprende |
+| `python maze_dqn_train.py --config configs/dqn_maze_impala_200.yaml` | DQN, 200 niveles, 1 M de pasos | Generalización (protocolo del paper) |
+| `python maze_dqn_train.py --config configs/dqn_impala_10niveles.yaml` | DQN, 10 niveles | Comparar con Double + multi-step |
+| `python maze_dqn_train.py --config configs/ddqn3_impala_10niveles.yaml` | Double DQN + multi-step, 10 niveles | Comprobar si las mejoras funcionan |
+| `comando1; comando2` | Encadena dos entrenamientos | Dejarlos solos (portátil enchufado y sin suspensión) |
+
+### Ver y analizar resultados
+
+| Comando | Qué hace | Por qué |
+|---|---|---|
+| `python maze_dqn_test.py` | El último modelo de IMPALA juega su nivel en una ventana | Ver que ha aprendido |
+| `python maze_dqn_test.py --niveles test --fps 30` | Juega en laberintos nuevos | Ver el sobreajuste |
+| `python maze_dqn_test.py --run results\<exp>\<fecha-hora>` | Elegir otra ejecución | Comparar modelos |
+| `python maze_dqn_test.py --experimento <exp> --sin-ventana --episodios 100` | Solo números, rápido | Evaluar sin esperar a la ventana |
+| `python maze_dqn_test.py ... --epsilon 0.05` | 5 % de acciones al azar | Romper los bucles de la voraz |
+| `type results\<exp>\<fecha-hora>\summary.json` | Muestra el resumen | Ver los números finales |
+| `python plot_results_html.py` | Tabla y curvas de todas las ejecuciones en `results/dqn_experiments.html` | Comparar experimentos de un vistazo (como la práctica 2) |
+| `python plot_results_html.py --min-steps 100000` | Solo entrenamientos largos | Quitar las pruebas cortas |
+
+### Git
+
+| Comando | Qué hace | Por qué |
+|---|---|---|
+| `git status` | Qué ha cambiado y qué está preparado | Mirarlo **siempre** antes de `add`, para no subir `.venv/` ni modelos |
+| `git add .` (o `git add <archivo>`) | Prepara los cambios para el commit | Elegir qué entra en el commit |
+| `git commit -m "mensaje"` | Guarda una versión con un mensaje | El mensaje dice qué se hizo (sirve de historial) |
+| `git push` (la primera vez `git push -u origin main`) | Sube los commits a GitHub | Copia de seguridad y repositorio público (la guía lo pide) |
+| `git pull` / `git pull --rebase` | Trae lo que hay en GitHub | Si el `push` da `rejected (fetch first)` |
+| `git pull origin main --allow-unrelated-histories --no-edit` | Une el repo local con el de GitHub la primera vez | GitHub ya tenía un README propio |
+| `git remote -v` | A qué repositorio apunta `origin` | Si sale `remote origin already exists` |
+| `git rm -r --cached .` | Saca todo del índice (sin borrar archivos) | Para que el `.gitignore` se aplique a lo que ya estaba añadido |
+| `Remove-Item .git\index.lock -Force` | Borra el bloqueo de Git | Si sale `index.lock: File exists` (un comando anterior se quedó a medias) |
+| `git diff <archivo>` | Qué ha cambiado exactamente | Revisar antes de hacer commit (por ejemplo, `requirements.txt`) |
+| `git restore <archivo>` | Deshace los cambios de un archivo | Volver a la versión del último commit |
+
+---
+
 ## Documentación · `envs/procgen_wrapper.py`
 
 **Base:** Tema 6, apartado 01 (piezas del MDP) y ciclo agente–entorno; diap. 63–66 (CliffWalking: acciones 0 ↑ 1 → 2 ↓ 3 ←). API de `gymnasium.Env`. Código de Procgen: `procgen/env.py` (`get_combos`) y `gym3/interop.py` (`ToGymEnv`).
@@ -551,8 +910,8 @@ Acciones válidas (los 4 movimientos), reproducibilidad con la misma semilla, co
 | Método | Qué hace | Comparación con la práctica 2 |
 |---|---|---|
 | `__init__(capacity=50000, seed=None)` | `deque(maxlen=capacity)` (al llenarse, expulsa la más antigua) + `random.Random(seed)` propio | Igual, pero con generador propio en lugar de `random` global: minilotes reproducibles |
-| `push(state, action, reward, next_state, terminated)` | Guarda la transición (s, a, r, s', terminated) | La práctica la llamaba `done`, pero guardaba `terminated`; aquí se llama por su nombre |
-| `sample(batch_size)` | Sortea sin repetición, `zip(*samples)` y arrays: imágenes `uint8`, acciones `int64` (lo exige `gather`), recompensas y `terminated` `float32` | Misma estructura |
+| `push(state, action, reward, next_state, terminated, n_steps=1)` | Guarda la transición (s, a, r, s', terminated, n). Con multi-step, `reward` es la suma descontada de n recompensas y `next_state` el estado n pasos después (28 nov) | La práctica la llamaba `done`, pero guardaba `terminated`; aquí se llama por su nombre. `n_steps` es nuevo |
+| `sample(batch_size)` | Sortea sin repetición, `zip(*samples)` y **6 arrays**: imágenes `uint8`, acciones `int64` (lo exige `gather`), recompensas, `terminated` y `n_steps` en `float32` | Misma estructura; la práctica devolvía 5 |
 | `__len__()` | Número de transiciones guardadas (para `learning_starts`) | Igual |
 
 Las imágenes se guardan en `uint8`: 50 000 transiciones × 2 imágenes × 12 288 bytes ≈ **1,2 GB** (en `float32` serían 4,9 GB).
@@ -602,14 +961,32 @@ Por qué esta y no la de Atari: ver "Viernes 27 nov · 2. Por qué la red IMPALA
 
 | Método | Qué hace | Comparación con `QLearningDQN` |
 |---|---|---|
-| `__init__(environment, params={})` | Hiperparámetros con `params.get` (incluido `network`); semillas (numpy y torch); dispositivo `cuda`/`cpu`; red principal Q_θ y red objetivo Q_θ̄ de la clase `NETWORKS[network]`, sincronizadas; Adam; Huber (`SmoothL1Loss`); memoria | Misma estructura; red en PyTorch; la tasa de aprendizaje es un hiperparámetro (en la práctica estaba fija) |
+| `__init__(environment, params={})` | Hiperparámetros con `params.get` (incluidos `network`, `double_dqn` y `n_step`); semillas (numpy y torch); dispositivo `cuda`/`cpu`; red principal Q_θ y red objetivo Q_θ̄ de la clase `NETWORKS[network]`, sincronizadas; Adam; Huber (`SmoothL1Loss`); memoria | Misma estructura; red en PyTorch; la tasa de aprendizaje es un hiperparámetro (en la práctica estaba fija) |
 | `epsilon(step)` | ε = ε_end + (ε_start − ε_end)·e^(−step/decay) | La práctica usaba `EpsilonGreedyGeom` por episodio |
 | `act(state, epsilon=0.0)` | ε-voraz: al azar con probabilidad ε; si no, `argmax` de la red. `@torch.no_grad()` | `exploration_exploitation` |
-| `update()` | d) minilote → e) objetivo y = r + γ·max Q_θ̄(s')·(1 − terminated) sin gradiente, predicción con `gather` → f) Huber → g) `zero_grad`, `backward`, `clip_grad_value_(100)`, `step` | `train_networks` (con `partial_fit` y MSE) |
+| `update()` | d) minilote → e) objetivo sin gradiente: DQN y = r + γⁿ·max Q_θ̄(s')·(1 − terminated); Double DQN y = r + γⁿ·Q_θ̄(s', argmax Q_θ(s'))·(1 − terminated); con n = 1 es el DQN original. Predicción con `gather` → f) Huber → g) `zero_grad`, `backward`, `clip_grad_value_(100)`, `step` | `train_networks` (con `partial_fit` y MSE) |
+| `_push_from_window(window, next_state, terminated)` | Multi-step: suma descontada Σ γⁱ rᵢ de la ventana, saca la transición más antigua y la guarda con su n | No existe en la práctica |
 | `sync_target_network()` | h) θ̄ ← θ con `load_state_dict` | `copy.deepcopy` |
-| `train(total_steps)` | Bucle por pasos a)–i) de la diap. "Código de DQN (1 de 5)"; una fila de resultados por episodio (recompensa, pasos, éxito, ε, pérdida media) | `train(total_episodes)` |
-| `test(total_episodes, seed=None)` | Evaluación voraz (ε = 0), mismo formato que el agente aleatorio | `test` |
+| `train(total_steps)` | Bucle por pasos a)–i) de la diap. "Código de DQN (1 de 5)"; en c) va llenando la ventana de n transiciones y al final del episodio la vacía con ventanas más cortas; una fila de resultados por episodio (recompensa, pasos, éxito, ε, pérdida media) | `train(total_episodes)` |
+| `test(total_episodes, seed=None, epsilon=0.0)` | Evaluación ε-voraz: con ε = 0 la voraz; con ε = 0,05 rompe los bucles (Mnih et al., 2015). Mismo formato que el agente aleatorio | `test` |
 | `save_model` / `read_model` | Pesos en `.pt` (`state_dict`) | `pickle` |
+
+**Hiperparámetros nuevos del 28 nov**
+
+| Parámetro | Por defecto | Qué hace |
+|---|---|---|
+| `double_dqn` | `False` | `True`: la red principal elige la acción de s' y la objetivo la valora (van Hasselt et al., 2016) |
+| `n_step` | 1 | Número de recompensas reales antes de estimar con la red (Tema 7, multi-step). Con 1 es DQN |
+
+Traza pequeña del multi-step (la del test `test_tres_pasos`): entorno con recompensa 1 en cada paso, fin en el paso 5, γ = 0,5, n = 3.
+
+| Transición guardada | Recompensa | s' | terminated | n |
+|---|---|---|---|---|
+| desde s₀ | 1 + 0,5 + 0,25 = 1,75 | s₃ | No | 3 |
+| desde s₁ | 1,75 | s₄ | No | 3 |
+| desde s₂ | 1,75 | s₅ | Sí | 3 |
+| desde s₃ (ventana corta) | 1 + 0,5 = 1,5 | s₅ | Sí | 2 |
+| desde s₄ (ventana corta) | 1,0 | s₅ | Sí | 1 |
 
 ### `configs/dqn_maze.yaml` y `configs/dqn_maze_impala.yaml`
 
@@ -628,11 +1005,30 @@ Por qué esta y no la de Atari: ver "Viernes 27 nov · 2. Por qué la red IMPALA
 | Entrenamiento | 200 000 pasos, solo el nivel 5, semilla 0 | igual | Punto de control |
 | Evaluación | 10 episodios voraces en el nivel 5 y en niveles nuevos | igual | Evaluación voraz separada (guía) |
 
+### `configs/dqn_maze_impala_200.yaml`, `configs/dqn_impala_10niveles.yaml` y `configs/ddqn3_impala_10niveles.yaml`
+
+| Parámetro | `dqn_maze_impala_200` | `dqn_impala_10niveles` | `ddqn3_impala_10niveles` | Motivo |
+|---|---|---|---|---|
+| `experiment` | `dqn_impala_200niveles` | `dqn_impala_10niveles` | `ddqn3_impala_10niveles` | Carpeta de resultados |
+| `network` | `impala` | `impala` | `impala` | La red que ve al ratón |
+| `double_dqn` | (no está: `False`) | `false` | **`true`** | Comparar DQN con Double DQN |
+| `n_step` | (no está: 1) | 1 | **3** | Comparar 1 paso con multi-step |
+| `batch_size` / `train_freq` | 128 / 4 | 128 / 4 | 128 / 4 | Como el nivel 5 |
+| `buffer_capacity` | 100 000 | 100 000 | 100 000 | Más variedad de laberintos (~2,5 GB) |
+| `learning_starts` | 5000 | 5000 | 5000 | Episodios al azar en niveles distintos antes de aprender |
+| `target_update_freq` (C) | 1000 | 1000 | 1000 | Igual que antes |
+| ε | 1 → 0,05, decaimiento 200 000 | 1 → 0,05, decaimiento 100 000 | igual que DQN | Con 10 niveles basta explorar la mitad de tiempo |
+| `total_steps` | 1 000 000 | 400 000 | 400 000 | 200 niveles: una noche; 10 niveles: ~1 h |
+| Niveles de entrenamiento | 0–199 | 0–9 | 0–9 | Protocolo del paper / prueba barata |
+| `eval.episodes` | 100 | 100 | 100 | Muchos laberintos distintos |
+| `eval.epsilons` | (no está: solo voraz) | `[0.0, 0.05]` | `[0.0, 0.05]` | Voraz y con un 5 % al azar |
+| Niveles de test | ilimitados (`num_levels: 0`) | ilimitados | ilimitados | Laberintos que no ha visto |
+
 ### `maze_dqn_train.py`
 
 **Estructura igual que `lunar_lander_train.py`:** función `train_dqn(config_file, total_steps=None)` + `if __name__ == '__main__'`, con `--config` y `--steps` (prueba corta).
 
-Flujo para cada semilla: `gym.make('Procgen-v0', ...)` con los niveles de entrenamiento → `DQNAgent(environment, params + seed)` → `train(total_steps)` → `train.csv` y `models/dqn_seed<s>.pt` → éxito en el último 10 % de episodios → para `train` y `test`: `agent.env = gym.make(...)` y `test(episodes)` voraz → `eval.csv` → `summary.json` (`train_final`, `train`, `test`, `tiempo_s`).
+Flujo para cada semilla: `gym.make('Procgen-v0', ...)` con los niveles de entrenamiento → `DQNAgent(environment, params + seed)` → `train(total_steps)` → `train.csv` y `models/dqn_seed<s>.pt` → éxito en el último 10 % de episodios → para cada ε de `eval.epsilons` (por defecto solo 0) y para `train` y `test`: `agent.env = gym.make(...)` y `test(episodes, epsilon=ε)` → `eval.csv` (con columna `epsilon`) → `summary.json` (`train_final`, `train`, `test` voraces; `train_eps0.05`, `test_eps0.05` si hay ε; `tiempo_s`). La función `eval_key(split, epsilon)` construye esos nombres.
 
 Salida en `results/<experimento>/<fecha-hora>/`: `config.json`, `train.csv` (`seed, episode, step, reward, steps, success, epsilon, loss`), `eval.csv` (mismo formato que el baseline), `summary.json` y `models/` (excluido del repositorio).
 
@@ -648,6 +1044,49 @@ Curva de aprendizaje rápida (éxito y pasos medios cada 20 000 pasos, última e
 python -c "import pandas as pd, glob; f = sorted(glob.glob(r'results\dqn_impala_nivel5\*\train.csv'))[-1]; print(f); d = pd.read_csv(f); d['bloque'] = d['step'] // 20000; print(d.groupby('bloque')[['success', 'steps', 'epsilon']].mean().round(2))"
 ```
 
+### `maze_dqn_test.py`
+
+**Estructura igual que `lunar_lander_test.py`** de la práctica 2: carga un modelo entrenado y lo hace jugar. No entrena.
+
+| Elemento | Qué hace |
+|---|---|
+| `last_run(experiment)` | La carpeta más reciente de `results/<experiment>/` que tenga `models/dqn_seed*.pt` |
+| `test_dqn(run_dir, niveles, total_episodes, fps, seed, epsilon, ventana)` | Lee `config.json` de la ejecución (misma red y mismos niveles con los que se entrenó), crea el entorno (con ventana si `ventana`), `DQNAgent` + `read_model`, `test(...)` e imprime los 10 primeros episodios y el resumen (éxito, pasos medios, pasos en los éxitos) |
+| `--run` | Carpeta de la ejecución (por defecto, la última de `--experimento`) |
+| `--experimento` | Experimento del que coger la última ejecución (por defecto `dqn_impala_nivel5`) |
+| `--niveles train/test` | Los niveles con los que se entrenó o niveles nuevos |
+| `--episodios`, `--fps` | Cuántos episodios y a qué velocidad en la ventana |
+| `--epsilon` | Acciones al azar (0 = voraz) |
+| `--sin-ventana` | Solo números: 100 episodios en un par de minutos |
+
+### `plot_results_html.py`
+
+**Estructura igual que `plot_results_html.py`** de la práctica 2 (tabla + gráficas en un HTML con plotly).
+
+| Función | Qué hace |
+|---|---|
+| `load_runs(min_steps)` | Recorre `results/*/*/train.csv`; descarta las vacías y las de menos de `min_steps` pasos; lee `config.json` y `summary.json` |
+| `random_baseline()` | Éxito del aleatorio de la última ejecución de `random_maze` (línea discontinua de la gráfica) |
+| `metric(summary, split, name)` | Media de una métrica del `summary.json`, o `-` si no existe |
+| `build_results_table(fig, runs)` | Tabla: ejecución, red, Double, niveles, pasos, minilote / frecuencia, decaimiento de ε, episodios, éxito y pasos voraces en train, éxito voraz en test, tiempo |
+| `build_results_graph(fig, runs, baseline)` | Éxito y pasos por episodio con media móvil de `AVG_WINDOW = 50` episodios frente a los pasos de entorno; un color por ejecución |
+| `build_results_html(min_steps)` | Monta la figura de 3 filas (la tabla crece con el número de ejecuciones), la guarda en `results/dqn_experiments.html` con `include_plotlyjs='cdn'` y la abre |
+
+### `tests/test_dqn_agent.py` (12 tests)
+
+Entorno de juguete `LineaEnv`: imagen constante con el número de paso (para reconocer cada estado), recompensa 1 en cada paso y fin en el paso 5 (`terminated`, o `truncated` si `truncate=True`).
+
+| Test | Qué comprueba |
+|---|---|
+| `test_buffer_guarda_n_steps` | `sample` devuelve 6 arrays con sus tipos y el `n` guardado (por defecto 1) |
+| `test_buffer_capacidad` | Con capacidad 3 y 5 transiciones quedan las 3 últimas |
+| `test_redes` (×2) | `nature` → `QNetwork` con 602 788 parámetros; `impala` → `ImpalaQNetwork` con 623 172; salida (2, 4) |
+| `test_un_paso_igual_que_dqn` | Con n = 1, las 5 transiciones de DQN normal |
+| `test_tres_pasos` | Con n = 3 y γ = 0,5: 1,75 / 1,75 / 1,75 / 1,5 / 1,0 (traza de arriba) |
+| `test_tres_pasos_truncado` | Si se acaba el tiempo, ninguna transición es `terminated` |
+| `test_una_transicion_por_paso` | Una transición por paso para n = 1, 3, 5 y 10 |
+| `test_update_devuelve_perdida` (×4) | `update` da una pérdida finita con DQN y Double DQN, n = 1 y n = 3 |
+
 ---
 
 ## Referencias
@@ -657,6 +1096,9 @@ python -c "import pandas as pd, glob; f = sorted(glob.glob(r'results\dqn_impala_
 - Mnih, V. et al. (2015). *Human-level control through deep reinforcement learning*. Nature, 518, 529–533.
 - Espeholt, L. et al. (2018). *IMPALA: Scalable Distributed Deep-RL with Importance Weighted Actor-Learner Architectures*. ICML (red IMPALA CNN, usada en Procgen).
 - He, K., Zhang, X., Ren, S. y Sun, J. (2016). *Deep Residual Learning for Image Recognition*. CVPR (bloques residuales).
+- van Hasselt, H., Guez, A. y Silver, D. (2016). *Deep Reinforcement Learning with Double Q-learning*. AAAI (Double DQN).
+- Hessel, M. et al. (2018). *Rainbow: Combining Improvements in Deep Reinforcement Learning*. AAAI (estudio de ablación: multi-step es de las mejoras que más aportan).
+- Sutton, R. S. y Barto, A. G. (2018). *Reinforcement Learning: An Introduction* (2.ª ed.), cap. 7 (*n-step bootstrapping*).
 
 **Código y librerías**
 - Procgen (OpenAI): https://github.com/openai/procgen — `procgen/env.py` (`ProcgenGym3Env`, `get_combos`).
@@ -664,11 +1106,12 @@ python -c "import pandas as pd, glob; f = sorted(glob.glob(r'results\dqn_impala_
 - Gymnasium (Farama Foundation): API de `Env`, `spaces`, `utils.env_checker.check_env`, registro de entornos.
 - Perli, M. (2019). *ProcMaze* (Univ. de Tartu): https://github.com/MeelisPerli/ProcMaze — descartado; generador por Wave Function Collapse.
 - Documentación de PyTorch: `nn.Module`, `nn.Conv2d`, `nn.MaxPool2d`, `nn.Linear`, `torch.optim.Adam`, `nn.SmoothL1Loss`, `Tensor.gather`, `nn.utils.clip_grad_value_`, `state_dict`.
-- Documentación de PyYAML (`safe_load`), NumPy (`nanmean`, `nanstd`), pandas, pytest (fixtures, `approx`) y los módulos `csv`, `json`, `pathlib`, `glob`, `argparse`, `collections.deque` y `random.Random` de Python.
+- Plotly (`graph_objects.Table`, `Scatter`, `subplots.make_subplots`, `write_html`).
+- Documentación de PyYAML (`safe_load`), NumPy (`nanmean`, `nanstd`), pandas (`rolling`, `groupby`), pytest (fixtures, `approx`, `parametrize`) y los módulos `csv`, `json`, `pathlib`, `glob`, `argparse`, `collections.deque` y `random.Random` de Python.
 
 **Asignatura**
 - Tema 4 (Fundamentos del aprendizaje automático): redes multicapa y retropropagación (apartados 6–11).
 - Tema 6 (MDP y aprendizaje por refuerzo): apartados 02 (política), 03 (rollout y utilidad), 04 (evaluación Monte Carlo), ecuación de Bellman, diap. 63–66 (CliffWalking) y 68 (`action_space.sample()`).
 - Tema 7 parte 1 (Deep Q-Networks): política aleatoria como referencia, memoria de repetición y sus hiperparámetros, red objetivo, pseudocódigo de DQN, Código de DQN 1–5, DQN a partir de imágenes (red convolucional, propiedades de la capa convolucional), variantes de DQN (multi-step, Double DQN).
 - Práctica Q-learning 1 (CliffWalking/Taxi): clase `QLearning`, `test`, scripts y barrido.
-- Práctica Q-learning 2 (LunarLander): parte A (fallo de la recompensa tras el `break`), parte B (`QLearningDQN`, `ReplayBuffer`, `lunar_lander_train.py`, `lunar_lander_test.py`, resultados en JSON).
+- Práctica Q-learning 2 (LunarLander): parte A (fallo de la recompensa tras el `break`), parte B (`QLearningDQN`, `ReplayBuffer`, `lunar_lander_train.py`, `lunar_lander_test.py`, `plot_results_html.py`, resultados en JSON).
