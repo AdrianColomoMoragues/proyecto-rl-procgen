@@ -1,0 +1,85 @@
+{
+  "train_final": {
+    "episodes": {
+      "mean": 7906.0,
+      "std": 0.0
+    },
+    "final_success_rate": {
+      "mean": 0.8113924050632911,
+      "std": 0.0
+    }
+  },
+  "train": {
+    "success_rate": {
+      "mean": 0.48,
+      "std": 0.0
+    },
+    "mean_reward": {
+      "mean": 4.8,
+      "std": 0.0
+    },
+    "mean_steps": {
+      "mean": 267.86,
+      "std": 0.0
+    },
+    "mean_steps_success": {
+      "mean": 16.375,
+      "std": 0.0
+    }
+  },
+  "test": {
+    "success_rate": {
+      "mean": 0.05,
+      "std": 0.0
+    },
+    "mean_reward": {
+      "mean": 0.5,
+      "std": 0.0
+    },
+    "mean_steps": {
+      "mean": 475.13,
+      "std": 0.0
+    },
+    "mean_steps_success": {
+      "mean": 2.6,
+      "std": 0.0
+    }
+  },
+  "train_eps0.05": {
+    "success_rate": {
+      "mean": 0.74,
+      "std": 0.0
+    },
+    "mean_reward": {
+      "mean": 7.4,
+      "std": 0.0
+    },
+    "mean_steps": {
+      "mean": 173.92,
+      "std": 0.0
+    },
+    "mean_steps_success": {
+      "mean": 59.351351351351354,
+      "std": 0.0
+    }
+  },
+  "test_eps0.05": {
+    "success_rate": {
+      "mean": 0.2,
+      "std": 0.0
+    },
+    "mean_reward": {
+      "mean": 2.0,
+      "std": 0.0
+    },
+    "mean_steps": {
+      "mean": 426.55,
+      "std": 0.0
+    },
+    "mean_steps_success": {
+      "mean": 132.75,
+      "std": 0.0
+    }
+  },
+  "tiempo_s": 40933.0
+}

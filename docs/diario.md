@@ -13,9 +13,11 @@ Formato de cada día: **Qué hemos hecho · Decisiones · Problemas y soluciones
 | Viernes 27 nov (resto) | Ver jugar al agente (`maze_dqn_test.py`) y configuración de 200 niveles |
 | Sábado 28 nov | 200 niveles (**no generaliza**), gráficas, Double DQN, multi-step, evaluación con ε y comparación con 10 niveles |
 | Sábado 28 nov (tarde y noche) | Velocidad del entrenamiento, Double DQN + multi-step con 1,2 M de pasos y cierre del ajuste |
+| Lunes 30 nov | Opción A: multi-step de 5 pasos, más exploración y memoria de 200 000 (solo YAML) |
+| Martes 1 dic | Resultado de la opción A (**8 de 10 niveles con ε = 0,05**) y plan de PER (paso 1: `SumTree`) |
 | Chuleta de comandos | Todos los comandos del proyecto y para qué sirve cada uno |
 
-**Estado al 28 nov (noche)**
+**Estado al 1 dic**
 
 | Agente | Niveles de entrenamiento | Éxito voraz (vistos) | Pasos en los éxitos | Éxito voraz (nuevos) | Éxito ε = 0,05 (nuevos) |
 |---|---|---|---|---|---|
@@ -24,7 +26,8 @@ Formato de cada día: **Qué hemos hecho · Decisiones · Problemas y soluciones
 | **DQN · red IMPALA** | 1 (nivel 5) | **100 %** | **20** | 0 % | — |
 | DQN · IMPALA | 10 | 46 % (4 de 10 niveles) | 16 | 1 % | 16 % |
 | Double DQN + multi-step (n = 3) · IMPALA, 400 000 pasos | 10 | 43 % (5 de 10 niveles) | 12 | 7 % | 22 % |
-| **Double DQN + multi-step (n = 3) · IMPALA, 1,2 M pasos** | 10 | **67 % (6 de 10 niveles)** | 14 | 4 % | 19 % |
+| Double DQN + multi-step (n = 3) · IMPALA, 1,2 M pasos | 10 | 67 % (6 de 10 niveles) | 14 | 4 % | 19 % |
+| **Double DQN + multi-step (n = 5), más exploración, memoria 200 000 · 1,2 M pasos (opción A)** | 10 | 48 % voraz / **74 % con ε = 0,05 (8 de 10 niveles)** | 16 | 5 % | 20 % |
 | DQN · IMPALA | 200 | 29 % | 2,6 | 19 % | — |
 
 Todas las filas de DQN son de una sola semilla (la 0). El aleatorio, de 5.
@@ -919,6 +922,215 @@ git push
 
 ---
 
+### Sábado 28 nov (22:26) · Comprobación del modelo de 1,2 M
+
+```powershell
+python maze_dqn_test.py --experimento ddqn3_impala_10niveles_1200k --sin-ventana --episodios 100
+```
+
+Confirma el **67 %** de éxito voraz en los 10 niveles que dio `summary.json`. Por qué se repite: la evaluación del entrenamiento y la de este script sortean los niveles por separado. Si dan lo mismo, el resultado no depende de qué laberintos tocaron.
+
+---
+
+## Semana 4
+
+### Lunes 30 nov · Opción A: más exploración y multi-step más largo (solo configuración)
+
+**Qué hemos hecho**
+
+#### 1. Objetivo: acercarse al 100 % en los 10 niveles
+
+Con 1,2 M de pasos el agente resolvía 6 de 10 niveles y fallaba siempre en los difíciles de explorar (4, 6 y 7). Se plantearon tres opciones:
+
+| Opción | Qué es | Pros | Contras |
+|---|---|---|---|
+| **A. Solo configuración** | Multi-step más largo, más exploración, memoria más grande | No hay que programar nada | Puede no bastar |
+| B. *Prioritized Experience Replay* (PER) | Repasar más a menudo las transiciones con más error (Tema 7, variantes de DQN; Schaul et al., 2016) | Ataca el olvido: un acierto raro tiene mucho error y se repasa más | Hay que programar la memoria nueva |
+| C. ε*z*-greedy (Dabney et al., 2021) | Al explorar, repetir la acción al azar varias veces seguidas | Recorre pasillos enteros en vez de ir y volver | En una prueba rápida ayudaba en unos niveles y empeoraba otros |
+
+**Decisión: A esta noche**, porque no cuesta nada. Si no llega, se programa B.
+
+Siendo realistas, el 100 % no está garantizado, sobre todo por el nivel 6, en el que ni el aleatorio ni ninguna ejecución han llegado nunca. Un agente con el 100 % ya lo tenemos en el nivel 5. En los 10 niveles, pasar de 6 a 8 o 9 ya es una mejora clara.
+
+#### 2. `configs/ddqn5_impala_10niveles_explora.yaml`
+
+Copia de `ddqn3_impala_10niveles_1200k.yaml` con 4 cambios (lo creó Claude en la carpeta):
+
+| Parámetro | 1,2 M (antes) | **Opción A** | Por qué |
+|---|---|---|---|
+| `n_step` | 3 | **5** | Un acierto raro propaga su valor 5 casillas hacia atrás por actualización en lugar de 3 |
+| `buffer_capacity` | 100 000 | **200 000** | Los aciertos raros (niveles 4, 6, 7) duran el doble en la memoria antes de ser expulsados (~5 GB de RAM) |
+| `epsilon_end` | 0,05 | **0,1** | Seguir explorando durante todo el entrenamiento |
+| `epsilon_decay_steps` | 100 000 | **300 000** | Explorar más tiempo: ε ≈ 0,75 a los 100 000 pasos, ≈ 0,43 a los 300 000 y ≈ 0,12 al final |
+| `total_steps` | 1 200 000 | 1 200 000 | Igual, para comparar |
+
+```powershell
+python maze_dqn_train.py --config configs/ddqn5_impala_10niveles_explora.yaml
+```
+
+Por qué así: es la misma ejecución que la de 1,2 M salvo esas 4 líneas, así que la diferencia en el resultado se debe a ellas.
+
+---
+
+### Martes 1 dic · Resultado de la opción A y plan de PER
+
+**Qué hemos hecho**
+
+#### 1. Resultado de la opción A
+
+`results/ddqn5_impala_10niveles_explora/20261130-190320/` (commit `83c4031e`, 7906 episodios, **40 933 s ≈ 11 h 22 min**; se esperaban ~3 h).
+
+| | 1,2 M (n = 3) | **Opción A (n = 5, más exploración)** |
+|---|---|---|
+| Éxito en el último 10 % del entrenamiento (con ε ≈ 0,12) | 57 % | **81 %** |
+| Voraz, 10 niveles vistos | **67 %** (6 niveles) | 48 % (5 niveles) |
+| ε = 0,05, 10 niveles vistos | 67 % (6 niveles) | **74 % (8 niveles)** |
+| Voraz, niveles nuevos | 4 % | 5 % |
+| ε = 0,05, niveles nuevos | 19 % | 20 % |
+| Tiempo | 3 h 31 min | 11 h 22 min |
+
+Éxito por nivel (`eval.csv`; entre paréntesis, pasos medios):
+
+| Nivel | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1,2 M · voraz | ✅ (1) | ❌ | ✅ (3) | ✅ (16) | ❌ | ✅ (20) | ❌ | ❌ | ✅ (21) | ✅ (18) |
+| Opción A · voraz | ✅ (1) | ✅ (23) | ❌ bucle | ✅ (16) | ✅ (22) | ❌ bucle | ❌ | ❌ bucle | ✅ (21) | ❌ |
+| **Opción A · ε = 0,05** | ✅ (1) | ✅ (24) | ✅ (105) | ✅ (17) | ✅ (24) | 82 % (283) | ❌ | ✅ (69) | ✅ (22) | ❌ |
+| Aleatorio (26 nov) | 100 % | ? | ? | ? | 0 % | 40 % | 0 % | 5 % | ? | ? |
+
+Curva de entrenamiento (bloques de 100 000 pasos):
+
+| Pasos (miles) | 0–100 | 100–200 | 200–300 | 300–400 | 400–500 | 500–600 | 600–700 | 700–800 | 800–900 | 900–1000 | 1000–1100 | 1100–1200 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Éxito | 0,37 | 0,54 | 0,63 | 0,61 | 0,70 | 0,76 | 0,79 | 0,80 | **0,82** | 0,80 | 0,80 | 0,81 |
+| Pasos por episodio | 359 | 280 | 226 | 216 | 177 | 145 | 128 | 122 | 108 | 118 | 117 | 114 |
+| ε | 0,86 | 0,64 | 0,49 | 0,38 | 0,30 | 0,24 | 0,20 | 0,17 | 0,15 | 0,14 | 0,13 | 0,12 |
+
+```powershell
+type results\ddqn5_impala_10niveles_explora\20261130-190320\summary.json
+python -c "import pandas as pd; d = pd.read_csv(r'results\ddqn5_impala_10niveles_explora\20261130-190320\train.csv'); d['b'] = d.step // 100000; print(d.groupby('b')[['success', 'steps', 'epsilon']].mean().round(2).T)"
+python -c "import pandas as pd; e = pd.read_csv(r'results\ddqn5_impala_10niveles_explora\20261130-190320\eval.csv'); print(e[e.split == 'train'].groupby(['epsilon', 'level_seed'])[['success', 'steps']].mean().round(2).unstack(0))"
+python plot_results_html.py
+```
+
+Por qué cada uno: el resumen da los números finales; la curva dice si sigue aprendiendo; la tabla por nivel dice qué laberintos domina; y la gráfica la compara con las ejecuciones anteriores.
+
+**Qué está pasando**
+
+1. **Aprende más durante el entrenamiento:** 81 % frente a 57 % al final, y los pasos por episodio bajan hasta ~115 (antes ~220). La curva sube hasta los 800 000 pasos y luego se estabiliza.
+2. **Recupera el 1 y el 4 y saca por primera vez el 7**, en el que el aleatorio solo llega un 5 % de las veces. Más exploración y un multi-step más largo funcionan justo en los niveles difíciles de explorar.
+3. **Pero en la evaluación voraz pierde el 2, el 5 y el 9.** En el 2, el 5 y el 7 la política voraz se queda en **bucle entre dos casillas** los 500 pasos, y basta un 5 % de acciones al azar para romperlo (el 2 pasa de 0 % a 100 %). Ha entrenado con ε ≈ 0,12 hasta el final, así que nunca ha tenido que funcionar sin azar: en esos estados los Q de dos acciones están casi empatados y la voraz alterna entre ellas.
+4. **Resultado justo para la memoria: 8 de 10 niveles con ε = 0,05.** Es como evalúan Mnih et al. (2015) en Atari, y lo decimos explícitamente junto al 48 % voraz.
+5. **Sigue olvidando:** el 9, que se resolvía con 1,2 M, ahora no sale ni con ε. Aprender unos laberintos estropea otros (red compartida).
+6. **El 6 sigue sin salir nunca.** Ni el aleatorio ni ninguna ejecución han llegado al queso, así que no hay ninguna recompensa de la que aprender.
+7. **En niveles nuevos no cambia nada** (5 % / 20 %): es un problema de generalización, no de exploración.
+8. **11,4 horas en lugar de 3:** casi seguro por la memoria de 200 000 transiciones (~5 GB). Con el resto de programas, Windows usa el disco como RAM y cada `sample` se hace mucho más lento.
+
+#### 2. Ver jugar al modelo de la opción A
+
+```powershell
+python maze_dqn_test.py --experimento ddqn5_impala_10niveles_explora --niveles train --episodios 10 --fps 5
+python maze_dqn_test.py --experimento ddqn5_impala_10niveles_explora --niveles train --episodios 10 --fps 5 --epsilon 0.05
+python maze_dqn_test.py --experimento ddqn5_impala_10niveles_explora --sin-ventana --episodios 100
+python maze_dqn_test.py --experimento ddqn5_impala_10niveles_explora --sin-ventana --episodios 100 --epsilon 0.05
+```
+
+Por qué: los dos primeros, con ventana y despacio (`--fps 5`), dejan ver el bucle entre dos casillas de la voraz y cómo lo rompe el 5 % de azar. Los dos últimos confirman sin ventana el ~48 % y el ~74 %. Falta apuntar su salida.
+
+#### 3. Siguiente mejora: *Prioritized Experience Replay* (PER)
+
+**Qué es** (Tema 7, variantes de DQN; Schaul et al., 2016). En lugar de sortear el minilote con la misma probabilidad para todas las transiciones, cada una se sortea con probabilidad proporcional a su **error TD** (lo que la red se ha equivocado con ella) elevado a α. Los aciertos raros, que la red no se esperaba, se repasan muchas más veces. Como esto cambia la distribución de los datos, cada transición se corrige con un peso de *importance sampling*, (N · P(i))^(−β), con β subiendo de 0,4 a 1 durante el entrenamiento.
+
+**Qué puede y qué no puede arreglar:**
+
+| Nivel / problema | ¿PER ayuda? | Por qué |
+|---|---|---|
+| Olvido (el 9, que salía y se perdió) | **Sí** | Sus aciertos tienen mucho error y se repasan más |
+| El nivel 6 | **No** | No hay ningún acierto del 6 en la memoria; PER solo amplifica experiencias que existen. Ahí haría falta exploración (opción C) |
+| Niveles nuevos | **No** | La memoria solo tiene los niveles 0–9; es un problema de generalización |
+
+En la memoria se presentará como **mejora en los niveles de entrenamiento**, no como algo que generaliza.
+
+**Plan en 4 pasos**
+
+| Paso | Archivo | Qué hace |
+|---|---|---|
+| 1 | `agents/sum_tree.py` + `tests/test_sum_tree.py` (5 tests) | Árbol de sumas: guarda las prioridades en las hojas y en cada nodo la suma de sus hijos. Así se sortea con probabilidad proporcional en O(log N) en lugar de recorrer las 200 000 |
+| 2 | `agents/prioritized_replay_buffer.py` + tests | Memoria con prioridades: `alpha` 0,6, `eps` (para que ninguna prioridad sea 0), `max_priority` (las nuevas entran con la máxima, para repasarse al menos una vez), `sample(batch, beta)` → los 6 arrays + índices + pesos, `update_priorities(idxs, errores)` |
+| 3 | `agents/dqn_agent.py` | Parámetros `per`, `beta_start` 0,4 → 1; pérdida de Huber por elemento multiplicada por los pesos; actualizar las prioridades con los errores TD de cada minilote |
+| 4 | `configs/ddqn5_per_...yaml` | La opción A con `per: true` |
+
+**Paso 1 · `SumTree`**
+
+| Método | Qué hace |
+|---|---|
+| `total()` | Suma de todas las prioridades (la raíz) |
+| `update(i, p)` | Cambia la prioridad de la hoja i y actualiza las sumas hasta la raíz |
+| `get(i)` | Prioridad de la hoja i |
+| `find(v)` | Baja desde la raíz: si v cabe en la suma del hijo izquierdo va a la izquierda; si no, resta y va a la derecha. Devuelve la hoja cuyo intervalo contiene a v |
+
+Traza (la de los tests): prioridades [1, 2, 3, 4] → `total()` = 10; los intervalos son [0, 1) → hoja 0, [1, 3) → hoja 1, [3, 6) → hoja 2, [6, 10) → hoja 3. Si `v` se sortea uniforme en [0, 10), cada hoja sale con probabilidad 0,1 / 0,2 / 0,3 / 0,4.
+
+| Test | Qué comprueba |
+|---|---|
+| `test_total` | La suma de [1, 2, 3, 4] es 10 |
+| `test_find_intervalos` | Los extremos de cada intervalo caen en la hoja correcta |
+| `test_update_cambia_total` | Cambiar la hoja 1 a 0,5 deja el total en 8,5 |
+| `test_capacidad_impar` | Funciona con una capacidad que no es potencia de 2 (200 000 no lo es) |
+| `test_frecuencia_proporcional` | Con 100 000 sorteos, las frecuencias son 0,1 / 0,2 / 0,3 / 0,4 (±0,01) |
+
+```powershell
+pytest tests/test_sum_tree.py -v
+```
+→ **5 passed** en la prueba de referencia. Pendiente de escribirlo en la carpeta (todavía no están `agents/sum_tree.py` ni `tests/test_sum_tree.py`).
+
+#### 4. Plan hasta el final de los experimentos
+
+| Orden | Qué | Para qué |
+|---|---|---|
+| 1 | **PER** en los 10 niveles | Evitar el olvido; otra variante del Tema 7 |
+| 2 | **Entornos en paralelo** (`num_envs` de Procgen) | Recoger experiencia más deprisa: hoy el cuello de botella es el tiempo |
+| 3 | **Aumentación de datos** (*random shift* de la imagen) | Mejorar la generalización (DrQ, Kostrikov et al., 2021) |
+| 4 | **Barrido del número de niveles** (10 / 50 / 200) con la brecha train–test | El experimento E1 y la figura central del paper de Procgen |
+| Al final | **El mismo DQN en otros juegos** de Procgen (un modelo por juego) | Ampliación. Antes hay que revisar el wrapper: `truncated = no completado` solo es válido en maze; en otros juegos `terminated` puede significar perder |
+
+**Decisiones**
+
+| Decisión | Motivo |
+|---|---|
+| Probar primero la opción A (solo YAML) | Cero código; si funciona, nos ahorramos PER |
+| Cambiar 4 parámetros a la vez en la opción A | Una sola noche de GPU; se asume que no se puede separar el efecto de cada uno |
+| Dar como resultado principal el de ε = 0,05 (8 de 10), además del voraz | La voraz cae en bucles por empates de Q; es el criterio de Mnih et al. (2015), y se dice explícitamente |
+| PER como siguiente mejora | Ataca el olvido (el 9) y es otra variante del temario |
+| Presentar PER como mejora en entrenamiento, no en generalización | La memoria solo contiene los niveles 0–9 |
+| Primero solo el laberinto; los otros juegos al final | Terminar lo obligatorio antes de ampliar |
+
+**Problemas y soluciones**
+
+| Problema | Causa | Solución |
+|---|---|---|
+| La opción A tardó 11,4 h en lugar de ~3 h | Memoria de 200 000 transiciones (~5 GB): Windows usa el disco como RAM | Volver a 100 000 o cerrar programas; los entornos en paralelo también ayudarán |
+| La voraz se queda en bucle en los niveles 2, 5 y 7 | Q casi empatados en dos acciones; entrenó siempre con ε ≥ 0,12 | Evaluar también con ε = 0,05; opcional: una fase final con ε más bajo |
+| Se pierde el nivel 9 | Olvido: la red compartida sobrescribe lo aprendido | PER |
+| El nivel 6 nunca se resuelve | Nunca se ha llegado al queso: no hay recompensa que aprender | Solo una mejor exploración (opción C); se asume como límite |
+| El comentario de `epsilon_decay_steps` en `ddqn5_impala_10niveles_explora.yaml` dice "ε ≈ 0,40 a los 100 000 pasos" | Comentario copiado del YAML anterior (allí ε_end = 0,05 y decaimiento 100 000) | Cambiarlo por "ε ≈ 0,75 a los 100 000 pasos, ≈ 0,43 a los 300 000 y ≈ 0,12 al final" |
+
+**Siguiente paso**
+
+1. Escribir `agents/sum_tree.py` y `tests/test_sum_tree.py` y comprobar los 5 tests; después, el paso 2 de PER (`prioritized_replay_buffer.py`).
+2. Apuntar la salida de los 4 comandos de `maze_dqn_test.py` de la opción A.
+3. Pendientes anteriores: `tests/test_utils.py`, `plotly` en `requirements.txt`, comentarios de los YAML y la decisión sobre el barrido de 2 hiperparámetros × 5 valores.
+4. Commit:
+
+```powershell
+git status
+git add configs/ddqn5_impala_10niveles_explora.yaml results/ddqn5_impala_10niveles_explora results/dqn_experiments.html docs/diario.md
+git commit -m "Opción A (n=5, más exploración, memoria 200k) y plan de PER"
+git push
+```
+
+---
+
 ## Chuleta de comandos
 
 Todos se ejecutan desde la raíz del proyecto (`C:\proyectos\proyecto-rl-procgen`) con el `.venv` activado.
@@ -951,6 +1163,8 @@ Teclas de la ventana: **P** pausa, **S** paso a paso, **F** rápido, **O** ocult
 | `python maze_dqn_train.py --config configs/dqn_impala_10niveles.yaml` | DQN, 10 niveles | Comparar con Double + multi-step |
 | `python maze_dqn_train.py --config configs/ddqn3_impala_10niveles.yaml` | Double DQN + multi-step, 10 niveles | Comprobar si las mejoras funcionan |
 | `python maze_dqn_train.py --config configs/ddqn3_impala_10niveles_1200k.yaml` | Lo mismo con 1,2 M de pasos (~3,5 h) | Ver si con más pasos domina los 10 niveles (no: se estanca) |
+| `python maze_dqn_train.py --config configs/ddqn5_impala_10niveles_explora.yaml` | Opción A: n = 5, ε final 0,1, memoria 200 000 (~11 h) | Más exploración para los niveles difíciles |
+| `pytest tests/test_sum_tree.py -v` | Tests del árbol de sumas de PER | Comprobar el paso 1 de PER antes de seguir |
 | Ctrl + C | Para un entrenamiento en marcha | Si se ha lanzado por error; después, borrar su carpeta vacía con `Remove-Item -Recurse` |
 | `comando1; comando2` | Encadena dos entrenamientos | Dejarlos solos (portátil enchufado y sin suspensión) |
 
@@ -1196,6 +1410,10 @@ Traza pequeña del multi-step (la del test `test_tres_pasos`): entorno con recom
 
 Copia exacta de `ddqn3_impala_10niveles.yaml` con `experiment: ddqn3_impala_10niveles_1200k` y `total_steps: 1200000`. Con el decaimiento de ε en 100 000 pasos, ε ya vale 0,05 desde los ~500 000 pasos: el resto del entrenamiento es casi pura explotación.
 
+### `configs/ddqn5_impala_10niveles_explora.yaml` (opción A)
+
+Igual que `ddqn3_impala_10niveles_1200k.yaml` salvo `n_step` 5, `buffer_capacity` 200 000, `epsilon_end` 0,1 y `epsilon_decay_steps` 300 000 (ver lunes 30 nov). Con estos valores ε = 0,1 + 0,9 · e^(−paso/300 000): ≈ 0,75 a los 100 000 pasos, ≈ 0,43 a los 300 000 y ≈ 0,12 al final.
+
 ### `maze_dqn_train.py`
 
 **Estructura igual que `lunar_lander_train.py`:** función `train_dqn(config_file, total_steps=None)` + `if __name__ == '__main__'`, con `--config` y `--steps` (prueba corta).
@@ -1285,6 +1503,9 @@ Entorno de juguete `LineaEnv`: imagen constante con el número de paso (para rec
 - He, K., Zhang, X., Ren, S. y Sun, J. (2016). *Deep Residual Learning for Image Recognition*. CVPR (bloques residuales).
 - van Hasselt, H., Guez, A. y Silver, D. (2016). *Deep Reinforcement Learning with Double Q-learning*. AAAI (Double DQN).
 - Hessel, M. et al. (2018). *Rainbow: Combining Improvements in Deep Reinforcement Learning*. AAAI (estudio de ablación: multi-step es de las mejoras que más aportan).
+- Schaul, T., Quan, J., Antonoglou, I. y Silver, D. (2016). *Prioritized Experience Replay*. ICLR (PER y árbol de sumas).
+- Dabney, W., Ostrovski, G. y Barreto, A. (2021). *Temporally-Extended ε-Greedy Exploration*. ICLR (ε*z*-greedy).
+- Kostrikov, I., Yarats, D. y Fergus, R. (2021). *Image Augmentation Is All You Need: Regularizing Deep Reinforcement Learning from Pixels*. ICLR (DrQ, *random shift*).
 - Sutton, R. S. y Barto, A. G. (2018). *Reinforcement Learning: An Introduction* (2.ª ed.), cap. 7 (*n-step bootstrapping*).
 
 **Código y librerías**
