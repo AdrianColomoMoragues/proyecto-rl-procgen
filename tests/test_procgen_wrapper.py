@@ -1,181 +1,216 @@
-"""Procgen con la API de Gymnasium.
+"""Tests del wrapper de Procgen con la API de Gymnasium.  Ejecutar: pytest"""
+import os
+import sys
 
-Procgen (Cobbe et al., 2020) solo ofrece la API antigua de gym (reset sin seed,
-step con 4 valores y un reset que no reinicia). Esta clase habla directamente con
-el motor de Procgen (ProcgenGym3Env, API gym3) y ofrece la API de Gymnasium:
-
-    obs, info = env.reset(seed=0)
-    obs, reward, terminated, truncated, info = env.step(action)
-
-Además:
-  * reduce las 15 acciones a 4 movimientos (0 ↑, 1 →, 2 ↓, 3 ←),
-  * devuelve la imagen como (3, 64, 64) uint8 (canales primero, como espera Conv2d).
-"""
 import numpy as np
+import pytest
 import gymnasium as gym
-from gymnasium import spaces
-from gym3 import ViewerWrapper
-from procgen import ProcgenGym3Env
+from gymnasium.utils.env_checker import check_env
 
-# Índices de las 15 acciones de Procgen (procgen/env.py, get_combos):
-# 0 ←↓  1 ←  2 ←↑  3 ↓  4 nada  5 ↑  6 →↓  7 →  8 →↑  9–14 teclas D A W S Q E
-# Movimientos en el orden ↑ → ↓ ← (el mismo que CliffWalking en el Tema 6)
-MOVE_ACTIONS = (5, 7, 3, 1)
-N_PROCGEN_ACTIONS = 15
-MAX_SEED = 2**31 - 1
-OBS_SHAPE = (3, 64, 64)
+import envs  # noqa: F401  (registra Procgen-v0)
+from envs.procgen_wrapper import ProcgenEnv, MOVE_ACTIONS
 
 
-class ProcgenEnv(gym.Env):
-    """Un juego de Procgen con la API de Gymnasium.
+@pytest.fixture
+def env():
+    e = ProcgenEnv(env_name="maze", distribution_mode="easy")
+    yield e
+    e.close()
 
-    Parámetros
-    ----------
-    env_name : juego de Procgen ("maze", "heist", "chaser", ...).
-    num_levels : número de niveles distintos (0 = ilimitados).
-    start_level : semilla del primer nivel; los niveles son start_level ... start_level+num_levels-1.
-    distribution_mode : "easy" o "hard".
-    action_set : "moves" (4 movimientos) o "full" (las 15 acciones originales).
-    render_mode : None, "rgb_array" (imagen de 512 x 512) o "human" (ventana en
-        pantalla, como render_mode="human" en las prácticas; teclas: P pausa,
-        S paso a paso con la pausa, F rápido, O oculta la ayuda).
-    render_fps : pasos por segundo en la ventana (solo con "human").
-    **procgen_kwargs : otras opciones de Procgen (use_backgrounds, restrict_themes, ...).
-    """
 
-    metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 15}
+def jugar_episodio(env, rng, seed=None):
+    """Juega un episodio con acciones al azar y devuelve (retorno, pasos, terminated, truncated)."""
+    env.reset(seed=seed)
+    retorno = 0.0
+    while True:
+        _, r, terminated, truncated, info = env.step(int(rng.integers(4)))
+        retorno += r
+        if terminated or truncated:
+            return retorno, info["steps"], terminated, truncated
 
-    def __init__(self, env_name="maze", num_levels=0, start_level=0,
-                 distribution_mode="easy", action_set="moves", render_mode=None,
-                 render_fps=15, **procgen_kwargs):
-        if num_levels < 0:
-            raise ValueError("num_levels debe ser >= 0 (0 = ilimitados)")
-        if start_level < 0:
-            raise ValueError("start_level debe ser >= 0")
-        if action_set not in ("moves", "full"):
-            raise ValueError('action_set debe ser "moves" o "full"')
-        if render_mode not in (None, "rgb_array", "human"):
-            raise ValueError('render_mode debe ser None, "rgb_array" o "human"')
 
-        self.env_name = env_name
-        self.num_levels = num_levels
-        self.start_level = start_level
-        self.distribution_mode = distribution_mode
-        self.action_set = action_set
-        self.render_mode = render_mode
-        self.render_fps = render_fps
-        self.procgen_kwargs = procgen_kwargs
+# ---------------------------------------------------------------- registro y API
+def test_registro_gym_make():
+    e = gym.make("Procgen-v0", env_name="maze", distribution_mode="easy")
+    obs, info = e.reset(seed=0)
+    assert obs.shape == (3, 64, 64)
+    e.close()
 
-        if action_set == "moves":
-            self._action_map = MOVE_ACTIONS
+
+def test_check_env():
+    # Comprobador oficial de Gymnasium: espacios, tipos, reset con semilla, determinismo...
+    # (el render se prueba aparte: el comprobador abriría también la ventana "human")
+    e = gym.make("Procgen-v0", env_name="maze").unwrapped
+    check_env(e, skip_render_check=True)
+    e.close()
+
+
+def test_espacios(env):
+    assert env.action_space == gym.spaces.Discrete(4)
+    assert env.observation_space.shape == (3, 64, 64)
+    assert env.observation_space.dtype == np.uint8
+
+
+def test_acciones_movimiento():
+    # ↑ → ↓ ← en los índices de Procgen
+    assert MOVE_ACTIONS == (5, 7, 3, 1)
+    full = ProcgenEnv(env_name="maze", action_set="full")
+    assert full.action_space.n == 15
+    full.close()
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"num_levels": -1}, {"start_level": -1}, {"action_set": "otra"}, {"render_mode": "otro"},
+])
+def test_parametros_invalidos(kwargs):
+    with pytest.raises(ValueError):
+        ProcgenEnv(env_name="maze", **kwargs)
+
+
+# ---------------------------------------------------------------- reset
+def test_reset_devuelve_obs_e_info(env):
+    obs, info = env.reset(seed=0)
+    assert env.observation_space.contains(obs)
+    assert info["steps"] == 0
+    assert isinstance(info["level_seed"], int)
+
+
+def test_misma_semilla_mismo_nivel(env):
+    obs1, info1 = env.reset(seed=123)
+    obs2, info2 = env.reset(seed=123)
+    assert info1["level_seed"] == info2["level_seed"]
+    assert np.array_equal(obs1, obs2)
+
+
+def test_distinta_semilla_distinto_nivel(env):
+    seeds = {env.reset(seed=s)[1]["level_seed"] for s in range(10)}
+    assert len(seeds) == 10  # niveles ilimitados: prácticamente nunca se repiten
+
+
+def test_reset_a_mitad_de_episodio(env):
+    env.reset(seed=0)
+    for _ in range(5):
+        env.step(0)
+    obs, info = env.reset()
+    assert info["steps"] == 0
+
+
+# ---------------------------------------------------------------- niveles
+def test_un_solo_nivel():
+    e = ProcgenEnv(env_name="maze", num_levels=1, start_level=42)
+    rng = np.random.default_rng(0)
+    for s in range(5):
+        _, info = e.reset(seed=s)
+        assert info["level_seed"] == 42
+    jugar_episodio(e, rng)
+    _, info = e.reset()  # tras terminar: sigue siendo el nivel 42
+    assert info["level_seed"] == 42
+    e.close()
+
+
+def test_rango_de_niveles():
+    e = ProcgenEnv(env_name="maze", num_levels=5, start_level=100)
+    vistos = {e.reset(seed=s)[1]["level_seed"] for s in range(40)}
+    assert vistos <= set(range(100, 105))
+    assert len(vistos) > 1
+    e.close()
+
+
+# ---------------------------------------------------------------- step
+def test_step_antes_de_reset(env):
+    with pytest.raises(RuntimeError):
+        env.step(0)
+
+
+@pytest.mark.parametrize("accion", [-1, 4, 15])
+def test_accion_invalida(env, accion):
+    env.reset(seed=0)
+    with pytest.raises(ValueError):
+        env.step(accion)
+
+
+def test_step_devuelve_cinco_valores(env):
+    env.reset(seed=0)
+    obs, r, terminated, truncated, info = env.step(0)
+    assert env.observation_space.contains(obs)
+    assert isinstance(r, float)
+    assert isinstance(terminated, bool) and isinstance(truncated, bool)
+    assert info["steps"] == 1
+
+
+def test_episodios_aleatorios():
+    # Llegar al queso: terminated y recompensa 10. Agotar el tiempo: truncated a los 500 pasos.
+    e = ProcgenEnv(env_name="maze")
+    rng = np.random.default_rng(0)
+    resultados = [jugar_episodio(e, rng, seed=s) for s in range(15)]
+    for retorno, pasos, terminated, truncated in resultados:
+        assert terminated != truncated
+        if terminated:
+            assert retorno == 10.0 and pasos <= 500
         else:
-            self._action_map = tuple(range(N_PROCGEN_ACTIONS))
-        self.action_space = spaces.Discrete(len(self._action_map))
-        self.observation_space = spaces.Box(0, 255, OBS_SHAPE, dtype=np.uint8)
+            assert retorno == 0.0 and pasos == 500
+    assert any(t for _, _, t, _ in resultados)      # alguno llega
+    assert any(tr for _, _, _, tr in resultados)    # alguno se queda sin tiempo
+    e.close()
 
-        self._procgen = None      # motor de Procgen (se crea en reset)
-        self._viewer = None       # ventana de gym3 (solo con render_mode="human")
-        self._env = None          # el que se usa: el motor o la ventana que lo envuelve
-        self._obs = None          # última observación devuelta (3, 64, 64)
-        self._pending_obs = None  # primera imagen del nivel siguiente (fin de episodio)
-        self._level_seed = None   # semilla del nivel en juego
-        self._steps = 0
-        self._needs_reset = True
 
-    # ------------------------------------------------------------------ utilidades
-    def _make_procgen(self, rand_seed):
-        """Crea el motor de Procgen; rand_seed fija qué niveles salen y en qué orden."""
-        if self._procgen is not None:
-            self._procgen.close()
-        kwargs = dict(num=1, env_name=self.env_name, num_levels=self.num_levels,
-                      start_level=self.start_level,
-                      distribution_mode=self.distribution_mode,
-                      rand_seed=int(rand_seed), **self.procgen_kwargs)
-        if self.render_mode in ("rgb_array", "human"):
-            kwargs["render_mode"] = "rgb_array"  # Procgen pone la imagen grande en info["rgb"]
-        self._procgen = ProcgenGym3Env(**kwargs)
+def test_step_tras_fin_exige_reset():
+    e = ProcgenEnv(env_name="maze")
+    jugar_episodio(e, np.random.default_rng(0), seed=0)
+    with pytest.raises(RuntimeError):
+        e.step(0)
+    e.close()
 
-        if self.render_mode == "human":
-            # Ventana de gym3 (la misma que usa procgen.interactive): dibuja info["rgb"]
-            # en cada act() y espera lo necesario para ir a render_fps pasos por segundo.
-            # Se crea una sola vez; al recrear el motor solo se le cambia el entorno.
-            if self._viewer is None:
-                self._viewer = ViewerWrapper(self._procgen, info_key="rgb", tps=self.render_fps)
-            else:
-                self._viewer.env = self._procgen
-            self._env = self._viewer
-        else:
-            self._env = self._procgen
 
-    def _observe(self):
-        """Devuelve (recompensa, imagen (3,64,64), first, info) del motor."""
-        rew, ob, first = self._env.observe()
-        obs = np.transpose(ob["rgb"][0], (2, 0, 1)).copy()  # (64,64,3) -> (3,64,64)
-        info = self._env.get_info()[0]
-        return float(rew[0]), obs, bool(first[0]), info
+def test_tras_fin_reset_da_nivel_nuevo():
+    e = ProcgenEnv(env_name="maze")
+    _, info = e.reset(seed=0)
+    primero = info["level_seed"]
+    rng = np.random.default_rng(0)
+    while True:
+        *_, terminated, truncated, _ = e.step(int(rng.integers(4)))
+        if terminated or truncated:
+            break
+    _, info = e.reset()
+    assert info["level_seed"] != primero and info["steps"] == 0
+    e.close()
 
-    def _get_info(self):
-        return {"level_seed": self._level_seed, "steps": self._steps}
 
-    # ----------------------------------------------------------------- API Gymnasium
-    def reset(self, seed=None, options=None):
-        super().reset(seed=seed)  # inicializa self.np_random con la semilla
+def test_moverse_cambia_la_imagen(env):
+    # Con alguna de las 4 acciones el ratón se mueve (no puede estar rodeado de paredes)
+    obs0, _ = env.reset(seed=0)
+    cambia = []
+    for a in range(4):
+        env.reset(seed=0)
+        obs, *_ = env.step(a)
+        cambia.append(not np.array_equal(obs, obs0))
+    assert any(cambia)
 
-        # Si hay semilla, el motor no existe o el episodio está a medias, se crea de
-        # nuevo (el motor de Procgen no sabe reiniciar un episodio en curso).
-        # Si el episodio acaba de terminar, Procgen ya ha generado el nivel siguiente.
-        if seed is not None or self._env is None or self._pending_obs is None:
-            self._make_procgen(self.np_random.integers(MAX_SEED))
-            _, self._obs, _, info = self._observe()
-        else:
-            self._obs = self._pending_obs
-            info = self._env.get_info()[0]
 
-        self._level_seed = int(info["level_seed"])
-        self._pending_obs = None
-        self._steps = 0
-        self._needs_reset = False
-        return self._obs.copy(), self._get_info()
+# ---------------------------------------------------------------- render
+def test_render_rgb_array():
+    e = ProcgenEnv(env_name="maze", render_mode="rgb_array")
+    obs, _ = e.reset(seed=0)
+    frame = e.render()
+    assert frame.shape == (512, 512, 3) and frame.dtype == np.uint8
+    assert obs.shape == (3, 64, 64)  # la observación del agente no cambia
+    e.close()
 
-    def step(self, action):
-        if self._needs_reset:
-            raise RuntimeError("Llama a reset() antes de step() (o tras terminar el episodio)")
-        if not self.action_space.contains(action):
-            raise ValueError(f"Acción {action!r} fuera de {self.action_space}")
 
-        self._env.act(np.array([self._action_map[int(action)]]))
-        reward, obs, first, info = self._observe()
-        self._steps += 1
+@pytest.mark.skipif(sys.platform != "win32" and not os.environ.get("DISPLAY"),
+                    reason="necesita pantalla para abrir la ventana")
+def test_render_human():
+    # Abre la ventana, da unos pasos rápidos y la cierra
+    e = ProcgenEnv(env_name="maze", render_mode="human", render_fps=1000)
+    obs, _ = e.reset(seed=0)
+    for a in range(4):
+        obs, *_ = e.step(a)
+    assert obs.shape == (3, 64, 64) and e.render() is None
+    e.reset(seed=1)  # recrea el motor pero reutiliza la misma ventana
+    e.step(0)
+    e.close()
 
-        terminated = truncated = False
-        if first:
-            # Fin del episodio: Procgen ya ha pasado al nivel siguiente y 'obs' es su
-            # primera imagen. La guardamos para reset() y devolvemos la última imagen
-            # del nivel jugado (como hace gym3.ToGymEnv).
-            self._pending_obs = obs
-            obs = self._obs
-            # En maze el episodio solo acaba al llegar al queso (nivel completado)
-            # o al agotar el tiempo (500 pasos) -> terminated / truncated.
-            terminated = bool(info["prev_level_complete"])
-            truncated = not terminated
-            self._needs_reset = True
 
-        self._obs = obs
-        return obs.copy(), reward, terminated, truncated, self._get_info()
-
-    def render(self):
-        if self.render_mode == "rgb_array":
-            return self._env.get_info()[0]["rgb"]  # imagen grande, 512 x 512 x 3
-        return None  # con "human" la ventana se actualiza sola en cada step
-
-    def close(self):
-        if self._procgen is not None:
-            self._procgen.close()
-            self._procgen = None
-        if self._viewer is not None:
-            renderer = self._viewer._renderer  # gym3 no ofrece un close() para la ventana
-            if renderer.is_open:
-                renderer._glfw.destroy_window(renderer._window)
-                renderer.is_open = False
-            self._viewer = None
-        self._env = None
+def test_render_none(env):
+    env.reset(seed=0)
+    assert env.render() is None
