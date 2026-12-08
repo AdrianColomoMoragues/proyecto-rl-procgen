@@ -33,3 +33,10 @@ NOTAS
 python maze_dqn_test.py
 python maze_dqn_test.py --niveles test --fps 30
 python maze_dqn_test.py --run results\dqn_maze_nivel5\20261126-212425
+
+
+#Pruebas 200
+python maze_dqn_test.py --run results\dqn_impala_200niveles\20261128-080959 --episodios 5 --fps 15
+python maze_dqn_test.py --run results\dqn_impala_200niveles\20261128-080959 --niveles test --episodios 5 --fps 15
+python -m scripts.probar_entorno --ver --num-levels 200 --start-level 0 --episodios 5 --fps 15
+type results\dqn_impala_200niveles\20261128-080959\summary.json
