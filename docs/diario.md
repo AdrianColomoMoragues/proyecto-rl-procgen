@@ -15,11 +15,16 @@ Formato de cada día: **Qué hemos hecho · Decisiones · Problemas y soluciones
 | Sábado 28 nov (tarde y noche) | Velocidad del entrenamiento, Double DQN + multi-step con 1,2 M de pasos y cierre del ajuste |
 | Lunes 30 nov | Opción A: multi-step de 5 pasos, más exploración y memoria de 200 000 (solo YAML) |
 | Martes 1 dic | Resultado de la opción A (**8 de 10 niveles con ε = 0,05**) y plan de PER (paso 1: `SumTree`) |
+| Lunes 7 dic | Cambio de plan: **PPO** (Tema 7 parte 2) en lugar de PER, como segundo método propio |
+| Martes 8 dic | PPO paso a paso (entornos en paralelo, GAE, actor-crítico, K pasadas), **colapso** en el nivel 5 y su arreglo, y **10 niveles: 9 de 10** |
+| Miércoles 9 dic | PPO con 200 niveles: **97 % en los vistos, 64 % en los nuevos**, y la brecha según el número de niveles |
 | Chuleta de comandos | Todos los comandos del proyecto y para qué sirve cada uno |
 
-**Estado al 1 dic**
+**Estado al 9 dic**
 
-| Agente | Niveles de entrenamiento | Éxito voraz (vistos) | Pasos en los éxitos | Éxito voraz (nuevos) | Éxito ε = 0,05 (nuevos) |
+En PPO, "voraz" es la acción más probable y "con azar" es sortear con π (en DQN, ε = 0,05).
+
+| Agente | Niveles de entrenamiento | Éxito voraz (vistos) | Pasos en los éxitos | Éxito voraz (nuevos) | Éxito con azar (nuevos) |
 |---|---|---|---|---|---|
 | Aleatorio | 200 | 54,0 % ± 4,4 | 112 | 57,4 % ± 3,8 | — |
 | DQN · red de Atari | 1 (nivel 5) | 0 % | — | — | — |
@@ -27,10 +32,14 @@ Formato de cada día: **Qué hemos hecho · Decisiones · Problemas y soluciones
 | DQN · IMPALA | 10 | 46 % (4 de 10 niveles) | 16 | 1 % | 16 % |
 | Double DQN + multi-step (n = 3) · IMPALA, 400 000 pasos | 10 | 43 % (5 de 10 niveles) | 12 | 7 % | 22 % |
 | Double DQN + multi-step (n = 3) · IMPALA, 1,2 M pasos | 10 | 67 % (6 de 10 niveles) | 14 | 4 % | 19 % |
-| **Double DQN + multi-step (n = 5), más exploración, memoria 200 000 · 1,2 M pasos (opción A)** | 10 | 48 % voraz / **74 % con ε = 0,05 (8 de 10 niveles)** | 16 | 5 % | 20 % |
+| Double DQN + multi-step (n = 5), más exploración, memoria 200 000 · 1,2 M pasos (opción A) | 10 | 48 % voraz / 74 % con ε = 0,05 (8 de 10 niveles) | 16 | 5 % | 20 % |
 | DQN · IMPALA | 200 | 29 % | 2,6 | 19 % | — |
+| PPO · IMPALA, normalizando ventajas (colapsa) | 1 (nivel 5) | 0 % | — | 10 % | 10 % |
+| **PPO · IMPALA** | 1 (nivel 5) | **100 %** | **20** | 20 % | 30 % |
+| **PPO · IMPALA · 5 M pasos** | 10 | **92 % (9 de 10 niveles)**, igual con azar | 17 | 6 % | 34 % |
+| **PPO · IMPALA · 25 M pasos** | 200 | **97 %**, igual con azar | 13 | 33 % | **64 %** |
 
-Todas las filas de DQN son de una sola semilla (la 0). El aleatorio, de 5.
+Todas las filas de DQN y PPO son de una sola semilla (la 0). El aleatorio, de 5. Las evaluaciones del nivel 5 son de 10 episodios; las demás, de 100.
 
 ---
 
@@ -1131,6 +1140,278 @@ git push
 
 ---
 
+## Semana 5
+
+### Lunes 7 dic · Cambio de plan: PPO en lugar de PER
+
+**Qué hemos hecho**
+
+#### 1. Revisión del calendario
+
+Quedan 11 días para la memoria (18 dic) y 15 para la exposición (22 dic). PER (plan del 1 dic) no se llegó a escribir en la carpeta, y faltaban dos requisitos **obligatorios** de la guía: el **barrido de 2 hiperparámetros × 5 valores** y **varias semillas**.
+
+#### 2. ¿Funcionaría mejor PPO?
+
+| Motivo | Detalle |
+|---|---|
+| Es el algoritmo del paper | Cobbe et al. (2020) usan PPO con la misma red IMPALA en todos los juegos |
+| Ataca nuestros dos problemas | **Bucles de la voraz:** PPO aprende una política estocástica, sin Q empatados. **Olvido:** no hay memoria de repetición; cada lote trae episodios recientes de todos los niveles |
+| Velocidad | Está pensado para muchos entornos en paralelo, y Procgen los da hechos (`num_envs`). Con DQN, 1,2 M de pasos costaban entre 3,5 y 11 h |
+| Está en el temario | **Tema 7 parte 2** (gradiente de política, actor-crítico y PPO), con el código de `CategoricalPolicy`, GAE, `update`, `update_actor` y `update_critic` |
+| Segundo método propio | La guía pide dos métodos propios: DQN + PPO es mejor respuesta que DQN + una variante de DQN |
+
+**Decisiones**
+
+| Decisión | Motivo |
+|---|---|
+| Dejar PER y programar PPO | Ataca los mismos problemas y además da el segundo método propio |
+| No **cambiar** DQN por PPO, sino **compararlos** en los mismos experimentos (nivel 5, 10 y 200 niveles) | La comparación entre familias (basada en valor frente a actor-crítico) es un resultado en sí |
+| Hacer el barrido y las semillas con PPO | Al ser unas 15 veces más rápido, caben en una noche |
+
+**Siguiente paso:** PPO paso a paso (6.1–6.6), con la lista de archivos primero.
+
+---
+
+### Martes 8 dic · PPO paso a paso (6.1–6.5), el colapso y 10 niveles
+
+**Qué hemos hecho**
+
+#### 1. Plan de archivos
+
+| Archivo | Qué hace | Base |
+|---|---|---|
+| `envs/procgen_vec_env.py` | N laberintos a la vez | `ProcgenGym3Env(num=N)` |
+| `agents/ppo_agent.py` | GAE, pérdida recortada, actor, crítico y `PPOAgent` | Tema 7 parte 2, apartados 6 y 7 |
+| `maze_ppo_train.py` / `maze_ppo_test.py` | Entrenar y ver jugar | `maze_dqn_train.py` / `maze_dqn_test.py` (práctica 2) |
+| `configs/ppo_*.yaml` | Nivel 5, 10 y 200 niveles | Hiperparámetros del paper de Procgen |
+| `tests/test_procgen_vec_env.py`, `tests/test_ppo_agent.py` | Tests | — |
+
+**Las redes no hay que programarlas:** el actor es `ImpalaQNetwork` con 4 salidas (que pasan a ser **logits**) y el crítico es la misma red con **1 salida**, V(s). ⭐ Para el Tema 8: la misma CNN sirve para Q-valores (DQN), para la política (actor) y para el valor (crítico); solo cambia el número de salidas y cómo se interpretan.
+
+#### 2. Paso 6.1 · `ProcgenVecEnv` y arreglo de los tests
+
+`ProcgenGym3Env` ya es vectorizado: una llamada a `act()` mueve los N juegos dentro del motor en C++. No hace falta `gymnasium.vector`, que lanzaría N procesos de Python.
+
+| Juegos a la vez | Pasos por segundo (solo el entorno) |
+|---|---|
+| 1 | ~6 500 |
+| 16 | ~18 600 |
+| 64 | **~30 300** |
+
+Lo más importante es el **reinicio automático**. Cuando un juego termina, Procgen pasa solo al nivel siguiente y su fila de `obs` ya es la primera imagen del nivel nuevo. El `info` que se devuelve es del episodio jugado en ese paso (nivel y duración), para poder escribir `train.csv`. `terminated = first & prev_level_complete` (queso) y `truncated = first & ~prev_level_complete` (500 pasos).
+
+**Problema encontrado:** al pasar `pytest` solo salían 31 tests. **`tests/test_procgen_wrapper.py` era una copia de `envs/procgen_wrapper.py`** (idénticos byte a byte, desde el 25–26 nov), así que sus 26 tests llevaban días sin ejecutarse. Se restauró, y se creó `tests/test_utils.py` (10 tests, pendiente desde el 28 nov) → **67 passed**. También se puso `plotly` en `requirements.txt`.
+
+#### 3. Paso 6.2 · GAE
+
+`generalized_advantage_estimation` es la función de la diapositiva "Código de GAE" con los mismos nombres. Solo cambia que `rewards`, `values` y `dones` tienen forma `(T, N)`: NumPy calcula los 64 entornos a la vez y el bucle solo recorre el tiempo hacia atrás.
+
+A_t = δ_t + γλ·A_(t+1), con δ_t = r_(t+1) + γ·V(s_(t+1))·(1 − fin) − V(s_t)
+
+Con el reinicio automático, `values[t+1]` puede ser de **otro laberinto**: `non_terminal = 1 − fin` corta la suma ahí y no mezcla niveles. Se trata igual el fin por queso que el fin por 500 pasos (sin *bootstrapping*), como la implementación de referencia de Procgen.
+
+Tests con γ = 0,5, recompensas 0, 0, 10, V = 1, 2, 3 y V de corte = 4:
+
+| Caso | Ventajas |
+|---|---|
+| λ = 0 (error TD) | 0 / −0,5 / 9 |
+| λ = 1 (G − V) | 2 / 4 / 9 |
+| Fin de episodio en t = 1 | −1 / −2 / 9 |
+
+#### 4. Paso 6.3 · Actor, crítico, `act`, `update_actor` y `update_critic`
+
+- `clipped_policy_loss`: ρ = exp(log π_θ − log π_antigua), recorte en [1 − ε, 1 + ε], −min(·).mean(). Se separó en una función para comprobar **los cuatro casos de la diapositiva "El mínimo, caso por caso"** (objetivos 1,2 / 0,6 / −0,8 / −1,5, con y sin gradiente).
+- `CategoricalPolicy` (mismo nombre y métodos que en el Tema 7) y `ValueNetwork`.
+- `act(state)`: una imagen → `sample()` (sin ε: la exploración es el sorteo). `act_batch(states)`: N imágenes → acciones, log π_antigua y V(s) para el *rollout*.
+- **Dos redes y dos optimizadores**, como en las diapositivas.
+- **Dos añadidos a las diapositivas** (desactivables desde el YAML): bonus de entropía (0,01, como el paper) y normalizar las ventajas de cada minilote. Además, `clip_grad_norm_(0,5)`.
+
+#### 5. Paso 6.4 · `update` y `train`
+
+- `update(batch)`: GAE una vez, aplanar `(T, N)` → `T·N` muestras, y K pasadas por minilotes barajados con `self.rng` (diapositiva "Código de PPO: K pasadas por minilotes"). Con 64 × 256 = 16 384 muestras, 8 minilotes y K = 3: 24 pasos de gradiente por red y lote.
+- `train(total_steps)`: *rollout* de 256 pasos en los 64 entornos (① `act_batch` ② `env.step` ③ guardar, con `log_probs` y `values`), `last_value` del crítico en el estado de corte, `update` y descartar el lote. `total_steps` cuenta los pasos de **todos** los entornos, como los 25 M del paper.
+- `results` tiene las mismas filas que DQN (más `env` y `level_seed`) y `updates` guarda una fila por actualización: pérdidas, **entropía** y pasos/s.
+
+**Prueba de que PPO aprende** (`test_train_aprende_el_bandido`): un entorno de juguete de un paso donde solo la acción 2 da recompensa. Empieza acertando ~25 % y tras 15 actualizaciones elige la 2 con probabilidad > 0,5 (con 4 semillas, 100 % de aciertos en todas). Es el equivalente a "comprobar la hipótesis antes de cambiar nada" que hicimos con la red IMPALA.
+
+#### 6. Paso 6.5 · `test`, `save_model`/`read_model`, scripts y YAML del nivel 5
+
+- `test` es una copia de `DQNAgent.test`, en **un** `ProcgenEnv` (se puede abrir la ventana). Hay dos formas de evaluar: `sample` (sortear con π, la política de PPO) y `greedy` (la acción más probable). Equivalen a ε = 0,05 y voraz en DQN.
+- `maze_ppo_train.py` es `maze_dqn_train.py` con `ProcgenVecEnv`, `updates.csv` y `eval.policies`.
+- Prueba corta en su GPU: **1 698 pasos/s** (DQN: ~120).
+
+`pytest`: **87 passed**.
+
+#### 7. Punto de control (nivel 5): **aprende, pero colapsa al final**
+
+`results/ppo_nivel5/20261208-191144/` (commit base `814e77b4`, 698 s). Evaluación del modelo final: **0 %** en el nivel 5. Pero las curvas de `train.csv` y `updates.csv` muestran otra cosa:
+
+| Actualizaciones (pasos) | Éxito en entrenamiento | Pasos por episodio | Entropía |
+|---|---|---|---|
+| 1–20 (hasta 330k) | 10–30 % (azar) | ~460 | 1,38 → 1,30 |
+| 21–40 (330k–660k) | → 80–100 % | 220 → 50 | 1,30 → 0,83 |
+| **45–58 (740k–950k)** | **100 %** | **20** | 0,08 → 0,00 |
+| **59–61 (final)** | **0 %** | **500** | ~0,01; pérdida del crítico 2,2 |
+
+Es el **colapso del rendimiento** de la diapositiva "El problema: los datos solo sirven una vez" del Tema 7.
+
+**Hipótesis:** con un solo nivel resuelto siempre en 20 pasos, la entropía cae a 0 y todas las ventajas son casi iguales (ruido alrededor de 0). **Normalizar las ventajas** divide ese ruido por una desviación diminuta y lo convierte en ±1: la política se empuja al azar. Sin entropía no hay exploración para corregirlo, y un cambio en una casilla mete al ratón en un bucle del que no sale.
+
+#### 8. Comprobar la hipótesis: un solo cambio, `normalize_advantages: false`
+
+`configs/ppo_nivel5_sin_norm.yaml` → `results/ppo_nivel5_sin_norm/20261208-210017/` (542 s, 2 057 pasos/s):
+
+| Pasos (miles) | 0 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Éxito, con normalización | 0,18 | 0,10 | 0,26 | 0,78 | 1,00 | 0,91 | 1,00 | 1,00 | 1,00 | 0,97 → **colapso** |
+| Entropía, con normalización | 1,33 | 1,28 | 1,29 | 1,31 | 0,99 | 1,23 | 1,00 | 0,16 | **0,00** | 0,05 |
+| **Éxito, sin normalización** | 0,18 | 0,16 | 0,63 | **1,00** | 1,00 | 1,00 | 1,00 | 1,00 | 1,00 | **1,00** |
+| **Entropía, sin normalización** | 1,35 | 1,32 | 1,32 | 1,02 | 1,16 | 1,12 | 0,95 | 0,96 | 1,27 | **1,02** |
+
+| Evaluación, nivel 5 (10 episodios) | DQN · IMPALA | PPO con normalización | **PPO sin normalización** |
+|---|---|---|---|
+| Voraz / más probable | 100 % · 20 pasos | 0 % | **100 % · 20 pasos** |
+| Con azar (sortear) | — | 0 % | **100 % · 40 pasos** |
+| Niveles nuevos (sortear / más probable) | 0 % | 10 % / 10 % | 30 % / 20 % |
+
+**Hipótesis confirmada.** Sin normalizar, aprende antes (100 % desde 300 000 pasos) y se mantiene; la entropía se queda en ~1 y la pérdida del crítico acaba en 0,03. Cuando todo sale bien las ventajas son ~0 y la política deja de moverse. A partir de aquí todos los YAML de PPO llevan `normalize_advantages: false`.
+
+#### 9. 10 niveles: **9 de 10 niveles al 100 %**
+
+`results/ppo_10niveles/20261208-211922/` (5 M de pasos, 49 609 episodios, 3 252 s ≈ 54 min, 1 640 pasos/s).
+
+| Nivel | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | **Total** |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| DQN · 1,2 M (voraz) | ✅ | ❌ | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ✅ | ✅ | 6/10 |
+| DQN · opción A (ε = 0,05) | ✅ | ✅ | ✅ | ✅ | ✅ | 82 % | ❌ | ✅ | ✅ | ❌ | 8/10 |
+| **PPO (más probable)** | ✅ 1 | ✅ 23 | ✅ 3 | ✅ 16 | ✅ 22 | ✅ 20 | ❌ | ✅ 27 | ✅ 21 | ✅ 18 | **9/10** |
+| **PPO (sortear)** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | **9/10** |
+
+(En PPO, el número es la mediana de pasos con la acción más probable: prácticamente el camino más corto.)
+
+| | DQN, el mejor (opción A) | **PPO** |
+|---|---|---|
+| Niveles vistos (voraz / con azar) | 48 % / 74 % | **92 % / 92 %** |
+| Niveles nuevos (voraz / con azar) | 5 % / 20 % | 6 % / **34 %** |
+| Tiempo | 11 h 22 min | **54 min** |
+
+Curva (bloques de 500 000 pasos): éxito 0,48 → 0,85 → **0,90** estable desde ~1 M; entropía ~1,26 todo el entrenamiento.
+
+**Qué está pasando**
+
+1. **No olvida:** llega a 9/10 hacia el primer millón y se queda ahí. Cada lote trae episodios de los 10 laberintos, no una memoria llena de los fáciles.
+2. **No hay bucles:** la acción más probable resuelve lo mismo que sortear (a DQN le fallaban el 2, el 5 y el 7).
+3. **Saca el 1, el 4 y el 7** gracias a que la entropía se mantiene alta: sigue explorando.
+4. **El nivel 6, 0 de 1 213 episodios.** Tampoco lo resolvieron nunca el aleatorio ni ningún DQN. Pendiente mirarlo con `probar_entorno`.
+5. **En niveles nuevos**, sortear (34 %) es mucho mejor que la acción más probable (6 %): con 10 niveles la red se ha aprendido esos caminos, y en un laberinto nuevo lo que ayuda es el azar de la propia política.
+
+**Decisiones**
+
+| Decisión | Motivo |
+|---|---|
+| Reutilizar `ImpalaQNetwork` para el actor y el crítico | La diapositiva dice que la red de política es "un clasificador" y la de valor "una regresión": misma arquitectura, otras salidas |
+| Dos redes y dos optimizadores (no un tronco compartido) | Fidelidad a las diapositivas. Un tronco compartido sería más rápido |
+| Hiperparámetros del paper de Procgen (64 entornos, 256 pasos, K = 3, 8 minilotes, γ = 0,999, λ = 0,95, lr = 5e-4, ε = 0,2, entropía 0,01) | Las diapositivas dan K = 10 y minilotes de 64, pero son para el péndulo |
+| Evaluar en un solo `ProcgenEnv`, sorteando y con la acción más probable | Misma evaluación que DQN, y se puede ver jugar en la ventana |
+| Mismo punto de control que DQN (nivel 5) antes de 10 y 200 niveles | Comprobar que funciona antes de gastar horas |
+| Cambiar **una sola cosa** tras el colapso | Para poder atribuir el arreglo a la normalización |
+| `normalize_advantages: false` en todos los YAML de PPO | Con un solo nivel provocaba el colapso |
+
+**Problemas y soluciones**
+
+| Problema | Causa | Solución |
+|---|---|---|
+| `pytest` recogía 31 tests en lugar de 67 | `tests/test_procgen_wrapper.py` era una copia del wrapper; faltaba `tests/test_utils.py` | Restaurar y crear los dos archivos |
+| 14 tests en lugar de 15 en el paso 6.3 | Al copiar se cortó el final de `tests/test_ppo_agent.py` | Claude escribió el archivo completo |
+| `maze_ppo_train.py`, `maze_ppo_test.py` y los YAML ya existían | Estaban creados pero **vacíos** (0 bytes) | Se rellenaron; no se perdió nada |
+| PPO colapsa al final en el nivel 5 (evaluación 0 %) | Normalizar ventajas casi constantes amplifica ruido con entropía ≈ 0 | `normalize_advantages: false` |
+| El nivel 6 nunca se resuelve | Ni el aleatorio ni ningún agente ha llegado al queso: no hay recompensa que aprender | Pendiente de mirar el laberinto |
+
+---
+
+### Miércoles 9 dic · 200 niveles: PPO aprende los 200, pero generaliza poco
+
+**Qué hemos hecho**
+
+#### 1. Resultado con 200 niveles
+
+`configs/ppo_200niveles.yaml` → `results/ppo_200niveles/20261209-052440/` (25 M de pasos como el paper, 651 763 episodios, 16 407 s ≈ 4 h 33 min, ~1 535 pasos/s).
+
+| | Aleatorio | DQN · 200 niveles | **PPO · 200 niveles** |
+|---|---|---|---|
+| Niveles vistos (voraz o más probable / con azar) | 54 % | 29 % | **97 % / 97 %** |
+| Niveles nuevos, con azar (sortear) | 57 % | — | **64 %** |
+| Niveles nuevos, voraz o más probable | 57 % | 19 % | 33 % |
+| Pasos en los éxitos (vistos) | ~290 | 2,6 | **13 / 22** |
+
+Curva (bloques de 2,5 M de pasos):
+
+| Pasos (M) | 0 | 2,5 | 5 | 7,5 | 10 | 12,5–25 |
+|---|---|---|---|---|---|---|
+| Éxito en entrenamiento | 0,59 | 0,75 | 0,91 | 0,97 | 0,98 | **0,99** |
+| Pasos por episodio | 259 | 173 | 74 | 39 | 32 | 26–29 |
+| Entropía | 1,35 | 1,28 | 1,21 | 1,10 | 1,04 | ~1,0 |
+
+**Qué está pasando**
+
+1. **Aprende los 200 laberintos**, donde DQN se quedaba por debajo del azar. En los últimos 2,5 M, 161 de 200 niveles están al 100 % y solo dos (el 50 y el 129) no se resuelven nunca; son justo los fallos de la evaluación. No colapsa.
+2. **En niveles nuevos, sorteando, 64 %:** unos 7 puntos por encima del aleatorio. Generaliza algo, pero poco. Cuando acierta tarda ~91 pasos (22 en los vistos): explora, no va directo.
+3. **Con la acción más probable, 33 %:** solo acierta con el queso a 3–4 pasos; en el resto entra en bucle. La red ha aprendido sobre todo **estos 200 caminos**.
+
+#### 2. La brecha entre niveles vistos y nuevos (experimento E1)
+
+| Niveles de entrenamiento | Vistos (sortear) | Nuevos (sortear) | Brecha |
+|---|---|---|---|
+| 1 (el 5) | 100 % | 30 % (10 episodios) | 70 pp |
+| 10 | 92 % | 34 % | 58 pp |
+| 200 | 97 % | 64 % | **33 pp** |
+
+Con más niveles, la brecha se reduce: es el resultado central de Cobbe et al. (2020). Con 200 niveles PPO todavía memoriza más de lo que generaliza. Para que la fila del nivel 5 sea comparable, hay que repetir su evaluación con 100 episodios.
+
+#### 3. Ver jugar al modelo de 200 niveles
+
+```powershell
+python maze_ppo_test.py --experimento ppo_200niveles --episodios 5
+python maze_ppo_test.py --experimento ppo_200niveles --niveles test --episodios 5
+python maze_ppo_test.py --experimento ppo_200niveles --niveles test --episodios 5 --greedy
+python maze_ppo_test.py --experimento ppo_200niveles --niveles test --episodios 100 --sin-ventana
+python maze_ppo_test.py --experimento ppo_200niveles --niveles test --episodios 100 --sin-ventana --greedy
+```
+
+Por qué: el primero, que va directo en los niveles vistos; el segundo y el tercero, la diferencia en laberintos nuevos entre sortear (explora) y la acción más probable (bucles); los dos últimos confirman el ~64 % y el ~33 % sin ventana.
+
+#### 4. Dónde se guarda la configuración
+
+- `configs/*.yaml`: la configuración de partida.
+- `results/<experimento>/<fecha-hora>/config.json`: la de cada ejecución, con fecha, commit de git, versiones, GPU y comando.
+
+Se suben a GitHub todos los `.yaml`, `config.json`, `summary.json` y `.csv` (el `train.csv` de 200 niveles pesa 22,5 MB; el límite es 100 MB). Los `.pt` no se suben (`.gitignore`). `git status`: *working tree clean*, todo subido.
+
+**Decisiones**
+
+| Decisión | Motivo |
+|---|---|
+| 25 M de pasos en 200 niveles | El protocolo del paper; a ~1 500 pasos/s cabe en una noche |
+| Presentar la brecha con 1, 10 y 200 niveles | Es la figura central del paper y la tenemos sin experimentos extra |
+| Dar como resultado en niveles nuevos el de sortear | Es la política que aprende PPO; se dice también el de la acción más probable |
+
+**Problemas y soluciones**
+
+| Problema | Causa | Solución |
+|---|---|---|
+| En la consola salieron dos líneas de progreso pegadas | La línea con `\r` se sobrescribe y a veces queda texto de la anterior | Solo estético; los CSV están bien |
+| Los runs de PPO llevan el commit `814e77b4` | El código de PPO se commiteó después de lanzarlos | Ya está todo subido; apuntado aquí |
+
+**Siguiente paso**
+
+1. **Barrido de 2 × 5** (obligatorio): `maze_ppo_sweep.py` con PPO en 10 niveles, `learning_rate` × `entropy_coef`, ~1,5 M pasos por combinación (una noche).
+2. **Semillas 1 y 2** de PPO en 10 niveles; en 200 niveles si da tiempo.
+3. **Gráfica:** `plot_results_html.py` con DQN y PPO, y la figura de la brecha.
+4. Repetir la evaluación del nivel 5 con 100 episodios y mirar el nivel 6.
+5. Memoria (6 páginas) y exposición.
+
+---
+
 ## Chuleta de comandos
 
 Todos se ejecutan desde la raíz del proyecto (`C:\proyectos\proyecto-rl-procgen`) con el `.venv` activado.
@@ -1142,7 +1423,8 @@ Todos se ejecutan desde la raíz del proyecto (`C:\proyectos\proyecto-rl-procgen
 | `.venv\Scripts\activate` | Activa el entorno de Python 3.10 | Procgen solo funciona con Python ≤ 3.10 |
 | `pip install -r requirements.txt` | Instala las versiones fijadas | Que los resultados se puedan reproducir |
 | `pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128` | PyTorch con CUDA 12.8 | La RTX 5080 necesita CUDA ≥ 12.8 |
-| `pytest` | Ejecuta todos los tests (`tests/`) | Comprobar que nada se ha roto antes de entrenar |
+| `pytest` | Ejecuta todos los tests (`tests/`): **87** al 9 dic | Comprobar que nada se ha roto antes de entrenar |
+| `pytest tests/test_ppo_agent.py -v` | Los 20 tests de PPO | Comprobar cada paso de PPO |
 | `python -m scripts.probar_entorno --ver` | 5 episodios al azar en una ventana | Ver el entorno antes de programar nada |
 | `python -m scripts.probar_entorno --ver --num-levels 1 --start-level 7 --episodios 3` | Un nivel concreto | Elegir el nivel del punto de control |
 | `python -m scripts.probar_entorno --juego heist --ver` | Otro juego de Procgen | Ver los juegos de la posible ampliación |
@@ -1164,7 +1446,11 @@ Teclas de la ventana: **P** pausa, **S** paso a paso, **F** rápido, **O** ocult
 | `python maze_dqn_train.py --config configs/ddqn3_impala_10niveles.yaml` | Double DQN + multi-step, 10 niveles | Comprobar si las mejoras funcionan |
 | `python maze_dqn_train.py --config configs/ddqn3_impala_10niveles_1200k.yaml` | Lo mismo con 1,2 M de pasos (~3,5 h) | Ver si con más pasos domina los 10 niveles (no: se estanca) |
 | `python maze_dqn_train.py --config configs/ddqn5_impala_10niveles_explora.yaml` | Opción A: n = 5, ε final 0,1, memoria 200 000 (~11 h) | Más exploración para los niveles difíciles |
-| `pytest tests/test_sum_tree.py -v` | Tests del árbol de sumas de PER | Comprobar el paso 1 de PER antes de seguir |
+| `python maze_ppo_train.py --config configs/ppo_nivel5.yaml --steps 50000` | PPO, prueba corta (3 actualizaciones) | Ver los pasos/s antes de un entrenamiento largo |
+| `python maze_ppo_train.py --config configs/ppo_nivel5.yaml` | PPO normalizando ventajas, nivel 5 (~12 min) | Punto de control: aprende pero colapsa al final |
+| `python maze_ppo_train.py --config configs/ppo_nivel5_sin_norm.yaml` | PPO sin normalizar, nivel 5 (~9 min) | Comprobar la causa del colapso: aprende y se mantiene |
+| `python maze_ppo_train.py --config configs/ppo_10niveles.yaml` | PPO, 10 niveles, 5 M pasos (~55 min) | Comparar con los DQN de 10 niveles: 9 de 10 |
+| `python maze_ppo_train.py --config configs/ppo_200niveles.yaml` | PPO, 200 niveles, 25 M pasos (~4,5 h) | Generalización (protocolo del paper) |
 | Ctrl + C | Para un entrenamiento en marcha | Si se ha lanzado por error; después, borrar su carpeta vacía con `Remove-Item -Recurse` |
 | `comando1; comando2` | Encadena dos entrenamientos | Dejarlos solos (portátil enchufado y sin suspensión) |
 
@@ -1177,6 +1463,9 @@ Teclas de la ventana: **P** pausa, **S** paso a paso, **F** rápido, **O** ocult
 | `python maze_dqn_test.py --run results\<exp>\<fecha-hora>` | Elegir otra ejecución | Comparar modelos |
 | `python maze_dqn_test.py --experimento <exp> --sin-ventana --episodios 100` | Solo números, rápido | Evaluar sin esperar a la ventana |
 | `python maze_dqn_test.py ... --epsilon 0.05` | 5 % de acciones al azar | Romper los bucles de la voraz |
+| `python maze_ppo_test.py --experimento <exp>` | El último modelo de PPO juega sorteando con π | Ver al agente PPO |
+| `python maze_ppo_test.py --experimento <exp> --greedy` | Con la acción más probable | Comparar con la voraz de DQN (bucles en niveles nuevos) |
+| `python maze_ppo_test.py --experimento <exp> --niveles test --sin-ventana --episodios 100` | Solo números en laberintos nuevos | Medir la generalización |
 | `type results\<exp>\<fecha-hora>\summary.json` | Muestra el resumen | Ver los números finales |
 | `python plot_results_html.py` | Tabla y curvas de todas las ejecuciones en `results/dqn_experiments.html` | Comparar experimentos de un vistazo (como la práctica 2) |
 | `python plot_results_html.py --min-steps 100000` | Solo entrenamientos largos | Quitar las pruebas cortas |
@@ -1494,6 +1783,101 @@ Entorno de juguete `LineaEnv`: imagen constante con el número de paso (para rec
 
 ---
 
+## Documentación · PPO
+
+### `envs/procgen_vec_env.py` · `ProcgenVecEnv`
+
+**Base:** `ProcgenGym3Env(num=N)` (Procgen ya es vectorizado) y el bucle del actor-crítico del Tema 7 parte 2 ("n pasos; si acaba el episodio, `env.reset()`").
+
+| Método | Qué hace |
+|---|---|
+| `__init__(num_envs=64, env_name, num_levels, start_level, distribution_mode, action_set, **procgen_kwargs)` | Mismos parámetros que `ProcgenEnv` más `num_envs`. `_action_map` es un array para traducir las N acciones a la vez. Los espacios son los de **un** juego |
+| `_observe()` | Recompensas, imágenes `(N, 3, 64, 64)`, `first` e infos del motor |
+| `reset(seed=None)` | Crea el motor; misma semilla → mismos niveles en el mismo orden |
+| `step(actions)` | N acciones → `obs, rewards, terminated, truncated, info`. **Reinicio automático**: el juego que termina ya está en su nivel siguiente. `info['level_seed']` e `info['steps']` son del episodio jugado en ese paso |
+| `close()` | Cierra el motor |
+
+### `agents/ppo_agent.py`
+
+**Base:** Tema 7 parte 2: "La red de política en PyTorch", "Código de GAE", "Código de PPO: K pasadas por minilotes" y "el paso del actor y el del crítico"; Schulman et al. (2016, 2017); hiperparámetros de Cobbe et al. (2020).
+
+| Elemento | Qué hace | Comparación con las diapositivas |
+|---|---|---|
+| `generalized_advantage_estimation(rewards, values, dones, gamma, lam, last_value)` | A_t = δ_t + γλ·A_(t+1) hacia atrás; datos `(T, N)` | Misma función; arrays en lugar de listas |
+| `clipped_policy_loss(log_probabilities, old_log_probs, advantages, clip_epsilon)` | −media de min(ρA, clip(ρ)A) | Las 4 líneas del paso del actor, en una función para testearla |
+| `CategoricalPolicy(n_actions, network)` | `ImpalaQNetwork` con n salidas = logits → `Categorical`; `distribution`, `forward` | Mismo nombre y métodos; red convolucional en lugar de `mlp` |
+| `ValueNetwork(network)` | La misma red con 1 salida: V(s) | "Arquitectura de la red de valor" |
+| `PPOAgent.__init__(environment, params={})` | Hiperparámetros con `params.get`, semillas, `device`, dos redes y dos optimizadores Adam, `results` y `updates` | Igual que `DQNAgent` |
+| `act(state, deterministic=False)` | Una imagen → `sample()` (o la más probable) | `act` de la diapositiva |
+| `act_batch(states)` | N imágenes → acciones, log π_antigua, V(s) | Paso ① de "PPO, de un vistazo" |
+| `update_actor(states, actions, old_log_probs, advantages)` | (Normalizar ventajas), pérdida recortada − 0,01·entropía, `clip_grad_norm_(0,5)`, paso | `update_actor` + entropía y recorte del gradiente |
+| `update_critic(states, value_targets)` | (V(s) − y)², `clip_grad_norm_`, paso | `update_critic` |
+| `update(batch)` | GAE una vez, aplanar a T·N muestras, K pasadas por minilotes barajados | `update` |
+| `train(total_steps)` | *Rollout* de `n_steps` en N entornos → `last_value` → `update`; filas por episodio y por actualización | Bucle de "PPO, de un vistazo" |
+| `test(total_episodes, seed=None, deterministic=False)` | Evaluación en un `ProcgenEnv`, igual que `DQNAgent.test` | — |
+| `save_model` / `read_model` | Las dos redes en un `.pt` | — |
+
+**Hiperparámetros** (`configs/ppo_*.yaml`)
+
+| Parámetro | Valor | Qué es |
+|---|---|---|
+| `gamma` | 0,999 | γ |
+| `lam` | 0,95 | λ de GAE |
+| `learning_rate` / `value_learning_rate` | 5e-4 | α_θ y α_φ |
+| `n_steps` | 256 | Pasos por *rollout* y entorno |
+| `n_epochs` | 3 | K pasadas por lote |
+| `n_minibatches` | 8 | Con 64 entornos: lote de 16 384, minilotes de 2048 |
+| `clip_epsilon` | 0,2 | ε del recorte |
+| `entropy_coef` | 0,01 | Bonus de entropía (0 lo quita) |
+| `normalize_advantages` | **false** | Con `true` colapsó en el nivel 5 |
+| `max_grad_norm` | 0,5 | Recorte del gradiente |
+
+### `configs/ppo_nivel5.yaml`, `ppo_nivel5_sin_norm.yaml`, `ppo_10niveles.yaml` y `ppo_200niveles.yaml`
+
+| YAML | Niveles | `total_steps` | `normalize_advantages` | Evaluación |
+|---|---|---|---|---|
+| `ppo_nivel5` | 5 | 1 M | true (colapsa) | 10 episodios |
+| `ppo_nivel5_sin_norm` | 5 | 1 M | false | 10 episodios |
+| `ppo_10niveles` | 0–9 | 5 M | false | 100 episodios |
+| `ppo_200niveles` | 0–199 | 25 M | false | 100 episodios |
+
+En todos: `num_envs: 64`, evaluación en niveles vistos y nuevos con `policies: [sample, greedy]`.
+
+### `maze_ppo_train.py`
+
+Igual que `maze_dqn_train.py` (función `train_ppo(config_file, total_steps=None)`, `--config`, `--steps`) con tres cambios: entrena con `ProcgenVecEnv(num_envs=config['train']['num_envs'], ...)`; escribe también **`updates.csv`** (`seed, update, step, episodes, success_100, policy_loss, value_loss, entropy, steps_per_s`); y evalúa para cada `policy` de `eval.policies` (`sample` / `greedy`), con claves `train`, `test`, `train_greedy`, `test_greedy` en `summary.json`. `train.csv`: `seed, episode, step, env, level_seed, reward, steps, success`.
+
+### `maze_ppo_test.py`
+
+Igual que `maze_dqn_test.py`, con `--greedy` en lugar de `--epsilon` y `--experimento` por defecto `ppo_nivel5`.
+
+### `tests/test_procgen_vec_env.py` (7 tests)
+
+| Test | Qué comprueba |
+|---|---|
+| `test_formas_y_tipos` | `obs` (N, 3, 64, 64) uint8; arrays float32 y bool; 4 acciones |
+| `test_acciones_incorrectas` | Faltan acciones o acción 4 → `ValueError` |
+| `test_step_sin_reset` | `RuntimeError` |
+| `test_niveles_dentro_del_rango` | Con 10 niveles, todos entre 0 y 9, también tras reiniciar |
+| `test_misma_semilla_mismos_niveles` | Reproducibilidad |
+| `test_fin_de_episodio` | Queso (10, ≤ 500 pasos, `terminated`) o 500 pasos (`truncated`) |
+| `test_reinicio_automatico` | Un paso después de terminar, ese entorno va por el paso 1 |
+
+### `tests/test_ppo_agent.py` (20 tests)
+
+| Test | Qué comprueba |
+|---|---|
+| `test_lambda_0_es_el_error_td`, `test_lambda_1_es_retorno_menos_valor`, `test_fin_de_episodio_corta_la_suma` | GAE con la traza a mano (0 / −0,5 / 9; 2 / 4 / 9; −1 / −2 / 9) |
+| `test_entornos_independientes`, `test_forma_y_objetivos_del_critico` | Los entornos no se mezclan; forma (T, N); y = A + V |
+| `test_recorte_caso_por_caso` (×4) | La tabla "El mínimo, caso por caso" |
+| `test_tamanos_del_lote`, `test_act`, `test_act_batch`, `test_misma_semilla_mismos_pesos` | Lote, acciones, log-probabilidades ≤ 0, reproducibilidad |
+| `test_update_actor_sube_la_accion_con_ventaja`, `test_update_critic_se_acerca_al_objetivo` | El actor y el crítico aprenden |
+| `test_update_devuelve_estadisticas` | Estadísticas finitas; entropía ≤ log 4 |
+| `test_train_aprende_el_bandido` | PPO aprende un problema de juguete (25 % → > 50 %) |
+| `test_train_con_procgen`, `test_test_en_procgen`, `test_guardar_y_leer_modelo` | Bucle completo y evaluación con Procgen real; guardar y cargar |
+
+---
+
 ## Referencias
 
 **Artículos**
@@ -1506,14 +1890,16 @@ Entorno de juguete `LineaEnv`: imagen constante con el número de paso (para rec
 - Schaul, T., Quan, J., Antonoglou, I. y Silver, D. (2016). *Prioritized Experience Replay*. ICLR (PER y árbol de sumas).
 - Dabney, W., Ostrovski, G. y Barreto, A. (2021). *Temporally-Extended ε-Greedy Exploration*. ICLR (ε*z*-greedy).
 - Kostrikov, I., Yarats, D. y Fergus, R. (2021). *Image Augmentation Is All You Need: Regularizing Deep Reinforcement Learning from Pixels*. ICLR (DrQ, *random shift*).
-- Sutton, R. S. y Barto, A. G. (2018). *Reinforcement Learning: An Introduction* (2.ª ed.), cap. 7 (*n-step bootstrapping*).
+- Sutton, R. S. y Barto, A. G. (2018). *Reinforcement Learning: An Introduction* (2.ª ed.), cap. 7 (*n-step bootstrapping*) y cap. 13 (gradiente de política, actor-crítico).
+- Schulman, J., Wolski, F., Dhariwal, P., Radford, A. y Klimov, O. (2017). *Proximal Policy Optimization Algorithms*. arXiv:1707.06347 (PPO).
+- Schulman, J., Moritz, P., Levine, S., Jordan, M. y Abbeel, P. (2016). *High-Dimensional Continuous Control Using Generalized Advantage Estimation*. ICLR (GAE).
 
 **Código y librerías**
 - Procgen (OpenAI): https://github.com/openai/procgen — `procgen/env.py` (`ProcgenGym3Env`, `get_combos`).
 - gym3 (OpenAI): `gym3/interop.py` (`ToGymEnv`), `gym3/viewer.py` (`ViewerWrapper`).
 - Gymnasium (Farama Foundation): API de `Env`, `spaces`, `utils.env_checker.check_env`, registro de entornos.
 - Perli, M. (2019). *ProcMaze* (Univ. de Tartu): https://github.com/MeelisPerli/ProcMaze — descartado; generador por Wave Function Collapse.
-- Documentación de PyTorch: `nn.Module`, `nn.Conv2d`, `nn.MaxPool2d`, `nn.Linear`, `torch.optim.Adam`, `nn.SmoothL1Loss`, `Tensor.gather`, `nn.utils.clip_grad_value_`, `state_dict`.
+- Documentación de PyTorch: `nn.Module`, `nn.Conv2d`, `nn.MaxPool2d`, `nn.Linear`, `torch.optim.Adam`, `nn.SmoothL1Loss`, `Tensor.gather`, `nn.utils.clip_grad_value_`, `nn.utils.clip_grad_norm_`, `torch.distributions.Categorical` (`sample`, `log_prob`, `entropy`), `torch.clamp`, `state_dict`.
 - Plotly (`graph_objects.Table`, `Scatter`, `subplots.make_subplots`, `write_html`).
 - Documentación de PyYAML (`safe_load`), NumPy (`nanmean`, `nanstd`), pandas (`rolling`, `groupby`), pytest (fixtures, `approx`, `parametrize`) y los módulos `csv`, `json`, `pathlib`, `glob`, `argparse`, `collections.deque` y `random.Random` de Python.
 
@@ -1521,5 +1907,6 @@ Entorno de juguete `LineaEnv`: imagen constante con el número de paso (para rec
 - Tema 4 (Fundamentos del aprendizaje automático): redes multicapa y retropropagación (apartados 6–11).
 - Tema 6 (MDP y aprendizaje por refuerzo): apartados 02 (política), 03 (rollout y utilidad), 04 (evaluación Monte Carlo), ecuación de Bellman, diap. 63–66 (CliffWalking) y 68 (`action_space.sample()`).
 - Tema 7 parte 1 (Deep Q-Networks): política aleatoria como referencia, memoria de repetición y sus hiperparámetros, red objetivo, pseudocódigo de DQN, Código de DQN 1–5, DQN a partir de imágenes (red convolucional, propiedades de la capa convolucional), variantes de DQN (multi-step, Double DQN).
+- Tema 7 parte 2 (Gradiente de política, actor-crítico y PPO): la política como red neuronal (`CategoricalPolicy`, `act` con `sample`), red de valor, actor-crítico y ventaja, GAE (fórmula, extremos de λ y código), PPO (cociente, recorte, "El mínimo, caso por caso", pseudocódigo, K pasadas por minilotes, `update_actor` y `update_critic`) y el colapso del rendimiento.
 - Práctica Q-learning 1 (CliffWalking/Taxi): clase `QLearning`, `test`, scripts y barrido.
 - Práctica Q-learning 2 (LunarLander): parte A (fallo de la recompensa tras el `break`), parte B (`QLearningDQN`, `ReplayBuffer`, `lunar_lander_train.py`, `lunar_lander_test.py`, `plot_results_html.py`, resultados en JSON).
