@@ -1,0 +1,34 @@
+# PPO en Procgen Maze · 200 niveles: el protocolo de generalización del paper (Cobbe et al., 2020)
+experiment: ppo_200niveles
+
+agent:
+  type: ppo
+  params:
+    network: impala
+    gamma: 0.999                 # hiperparámetros de PPO del paper de Procgen (Cobbe et al., 2020)
+    lam: 0.95                    # λ de GAE
+    learning_rate: 0.0005        # actor y crítico
+    n_steps: 256                 # pasos por rollout en cada entorno
+    n_epochs: 3                  # K pasadas por lote
+    n_minibatches: 8             # 256 x 64 = 16 384 muestras -> minilotes de 2048
+    clip_epsilon: 0.2
+    entropy_coef: 0.01
+    normalize_advantages: false  # con true PPO colapsó en el nivel 5 (ppo_nivel5)
+    max_grad_norm: 0.5
+
+env:
+  env_name: maze
+  distribution_mode: easy
+
+train:
+  total_steps: 25000000              # los 25 M del paper: 1525 actualizaciones (~3,5 h)
+  num_envs: 64
+  levels: {start_level: 0, num_levels: 200}   # niveles 0-199
+
+seeds: [0]
+
+eval:
+  episodes: 100
+  policies: [sample, greedy]     # sortear con π (la de PPO) y la acción más probable
+  train_levels: {start_level: 0, num_levels: 200}   # los vistos
+  test_levels: {start_level: 0, num_levels: 0}     # niveles nuevos (ilimitados)
