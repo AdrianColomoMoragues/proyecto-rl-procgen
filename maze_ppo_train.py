@@ -54,6 +54,7 @@ def train_ppo(config_file='configs/ppo_nivel5.yaml', total_steps=None):
         for seed in config['seeds']:
             # 1) Entrenar con num_envs laberintos a la vez
             environment = ProcgenVecEnv(num_envs=config['train']['num_envs'],
+                                        step_penalty=config['train'].get('step_penalty', 0.0),
                                         **config['env'], **config['train']['levels'])
             params = {**config['agent']['params'], 'seed': seed}
             agent = PPOAgent(environment=environment, params=params)

@@ -1,0 +1,66 @@
+{
+  "config": {
+    "experiment": "ppo_ilimitados",
+    "agent": {
+      "type": "ppo",
+      "params": {
+        "network": "impala",
+        "gamma": 0.999,
+        "lam": 0.95,
+        "learning_rate": 0.0005,
+        "n_steps": 256,
+        "n_epochs": 3,
+        "n_minibatches": 8,
+        "clip_epsilon": 0.2,
+        "entropy_coef": 0.01,
+        "normalize_advantages": false,
+        "max_grad_norm": 0.5
+      }
+    },
+    "env": {
+      "env_name": "maze",
+      "distribution_mode": "easy"
+    },
+    "train": {
+      "total_steps": 25000000,
+      "num_envs": 64,
+      "levels": {
+        "start_level": 0,
+        "num_levels": 0
+      }
+    },
+    "seeds": [
+      0
+    ],
+    "eval": {
+      "episodes": 100,
+      "policies": [
+        "sample",
+        "greedy"
+      ],
+      "train_levels": {
+        "start_level": 0,
+        "num_levels": 200
+      },
+      "test_levels": {
+        "start_level": 0,
+        "num_levels": 0
+      }
+    }
+  },
+  "meta": {
+    "fecha": "2026-12-11T06:37:04",
+    "git_commit": "216ce4d8",
+    "python": "3.10.11",
+    "sistema": "Windows-10-10.0.26300-SP0",
+    "dispositivo": "NVIDIA GeForce RTX 5080 Laptop GPU",
+    "versiones": {
+      "gymnasium": "1.4.0",
+      "numpy": "1.26.4",
+      "torch": "2.11.0+cu128",
+      "procgen": "0.10.7",
+      "yaml": "6.0.4"
+    },
+    "comando": "maze_ppo_train.py --config configs/ppo_ilimitados.yaml"
+  }
+}

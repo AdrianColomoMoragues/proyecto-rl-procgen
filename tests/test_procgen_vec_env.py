@@ -94,3 +94,21 @@ def test_reinicio_automatico(venv):
     hecho = np.flatnonzero(term | trunc)
     _, _, _, _, info = venv.step(rng.integers(4, size=N))
     assert np.all(info["steps"][hecho] == 1)
+
+
+def test_penalizacion_por_paso():
+    # Con step_penalty = 0,01: cada paso resta 0,01; queso en k pasos -> 10 − 0,01·k; 500 pasos -> −5
+    e = ProcgenVecEnv(num_envs=N, num_levels=10, step_penalty=0.01)
+    episodios = jugar(e, 1500)
+    e.close()
+    assert len(episodios) > 0
+    for nivel, pasos, retorno, term, trunc in episodios:
+        if term:
+            assert retorno == pytest.approx(10.0 - 0.01 * pasos, abs=1e-3)
+        else:
+            assert retorno == pytest.approx(-5.0, abs=1e-3) and pasos == 500
+
+
+def test_penalizacion_negativa():
+    with pytest.raises(ValueError):
+        ProcgenVecEnv(num_envs=2, step_penalty=-0.01)

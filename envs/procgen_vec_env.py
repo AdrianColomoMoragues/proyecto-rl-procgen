@@ -15,7 +15,9 @@ Diferencias con ProcgenEnv:
     siguiente y su fila de obs ya es la PRIMERA imagen del nivel nuevo
     (no hace falta llamar a reset). Es lo que necesita el rollout de PPO;
   * info["level_seed"] y info["steps"] son los del episodio jugado en ese paso:
-    si un juego acaba de terminar, su nivel y su duración (para los registros).
+    si un juego acaba de terminar, su nivel y su duración (para los registros);
+  * step_penalty (opcional): se resta a la recompensa en cada paso (diseño de
+    recompensas). Con 0,01: queso en 20 pasos -> 9,8; 500 pasos sin queso -> -5.
 """
 import numpy as np
 from gymnasium import spaces
@@ -32,10 +34,11 @@ class ProcgenVecEnv:
     num_envs : número de juegos a la vez.
     env_name, num_levels, start_level, distribution_mode, action_set, **procgen_kwargs :
         los mismos que ProcgenEnv.
+    step_penalty : cantidad que se resta a la recompensa en cada paso (0 = sin penalización).
     """
 
     def __init__(self, num_envs=64, env_name="maze", num_levels=0, start_level=0,
-                 distribution_mode="easy", action_set="moves", **procgen_kwargs):
+                 distribution_mode="easy", action_set="moves", step_penalty=0.0, **procgen_kwargs):
         if num_envs < 1:
             raise ValueError("num_envs debe ser >= 1")
         if num_levels < 0:
@@ -44,6 +47,8 @@ class ProcgenVecEnv:
             raise ValueError("start_level debe ser >= 0")
         if action_set not in ("moves", "full"):
             raise ValueError('action_set debe ser "moves" o "full"')
+        if step_penalty < 0:
+            raise ValueError("step_penalty debe ser >= 0 (es lo que se RESTA en cada paso)")
 
         self.num_envs = num_envs
         self.env_name = env_name
@@ -51,6 +56,7 @@ class ProcgenVecEnv:
         self.start_level = start_level
         self.distribution_mode = distribution_mode
         self.action_set = action_set
+        self.step_penalty = float(step_penalty)
         self.procgen_kwargs = procgen_kwargs
 
         if action_set == "moves":
@@ -102,6 +108,7 @@ class ProcgenVecEnv:
 
         self._env.act(self._action_map[actions])
         rewards, obs, first, infos = self._observe()
+        rewards = rewards - self.step_penalty       # penalización por paso (0 por defecto)
         self._steps += 1
 
         # Lo que se devuelve en info es del episodio que se ha jugado en ESTE paso

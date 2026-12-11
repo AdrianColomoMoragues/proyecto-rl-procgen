@@ -7,6 +7,7 @@
           python maze_ppo_test.py --niveles test                    (laberintos que no ha visto)
           python maze_ppo_test.py --greedy                          (la acción más probable, sin sortear)
           python maze_ppo_test.py --sin-ventana --episodios 100     (solo números, rápido)
+          python maze_ppo_test.py --semilla 2                       (modelo de otra semilla: ppo_seed2.pt)
 """
 import argparse
 import json
@@ -62,7 +63,8 @@ if __name__ == '__main__':
     parser.add_argument('--greedy', action='store_true', help='la acción más probable, sin sortear')
     parser.add_argument('--sin-ventana', action='store_true', help='sin ventana: solo números')
     parser.add_argument('--experimento', default='ppo_nivel5', help='carpeta dentro de results/')
+    parser.add_argument('--semilla', type=int, default=0, help='qué modelo cargar: models/ppo_seed<semilla>.pt')
     args = parser.parse_args()
     run_dir = args.run or last_run(args.experimento)
-    test_ppo(run_dir, args.niveles, args.episodios, args.fps,
+    test_ppo(run_dir, args.niveles, args.episodios, args.fps, seed=args.semilla,
              greedy=args.greedy, ventana=not args.sin_ventana)

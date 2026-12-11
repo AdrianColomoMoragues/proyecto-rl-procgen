@@ -17,10 +17,12 @@ Formato de cada día: **Qué hemos hecho · Decisiones · Problemas y soluciones
 | Martes 1 dic | Resultado de la opción A (**8 de 10 niveles con ε = 0,05**) y plan de PER (paso 1: `SumTree`) |
 | Lunes 7 dic | Cambio de plan: **PPO** (Tema 7 parte 2) en lugar de PER, como segundo método propio |
 | Martes 8 dic | PPO paso a paso (entornos en paralelo, GAE, actor-crítico, K pasadas), **colapso** en el nivel 5 y su arreglo, y **10 niveles: 9 de 10** |
-| Miércoles 9 dic | PPO con 200 niveles: **97 % en los vistos, 64 % en los nuevos**, y la brecha según el número de niveles |
+| Miércoles 9 dic | PPO con 200 niveles: **97 % en los vistos, 64 % en los nuevos**, y la brecha según el número de niveles. Por la tarde, preparar el barrido |
+| Jueves 10 dic | **Barrido 5 × 5** (lr × entropía), mejor configuración con **3 semillas (96,7 % ± 4,7; nivel 6 resuelto)**, código de la penalización por paso y YAML de niveles ilimitados |
+| Viernes 11 dic | **Penalización por paso** (más directo, pero explora menos) y **niveles ilimitados: 86 % en laberintos nuevos** |
 | Chuleta de comandos | Todos los comandos del proyecto y para qué sirve cada uno |
 
-**Estado al 9 dic**
+**Estado al 11 dic**
 
 En PPO, "voraz" es la acción más probable y "con azar" es sortear con π (en DQN, ε = 0,05).
 
@@ -38,8 +40,11 @@ En PPO, "voraz" es la acción más probable y "con azar" es sortear con π (en D
 | **PPO · IMPALA** | 1 (nivel 5) | **100 %** | **20** | 20 % | 30 % |
 | **PPO · IMPALA · 5 M pasos** | 10 | **92 % (9 de 10 niveles)**, igual con azar | 17 | 6 % | 34 % |
 | **PPO · IMPALA · 25 M pasos** | 200 | **97 %**, igual con azar | 13 | 33 % | **64 %** |
+| **PPO · lr 1e-3 (mejor del barrido) · 5 M · 3 semillas** | 10 | 79 % ± 29,7 (con azar **96,7 % ± 4,7**; 2 semillas al 10/10) | 18 | 8 % ± 2,9 | 40 % ± 5,9 |
+| PPO · lr 1e-3 + penalización 0,01 por paso · semillas 0 y 1 | 10 | 92–93 % (9 de 10), igual con azar | 16 | 9–10 % | 23–33 % |
+| **PPO · 25 M · niveles ilimitados** | ∞ | 44 % (niveles 0–199, con azar 81 %) | 4 | 51 % | **86 %** |
 
-Todas las filas de DQN y PPO son de una sola semilla (la 0). El aleatorio, de 5. Las evaluaciones del nivel 5 son de 10 episodios; las demás, de 100.
+Todas las filas de DQN y PPO son de una sola semilla (la 0) salvo las indicadas. El aleatorio, de 5. Las evaluaciones del nivel 5 son de 10 episodios; las demás, de 100.
 
 ---
 
@@ -1412,6 +1417,230 @@ Se suben a GitHub todos los `.yaml`, `config.json`, `summary.json` y `.csv` (el 
 
 ---
 
+### Miércoles 9 dic (tarde) · Preparar el barrido de 2 × 5
+
+**Qué hemos hecho**
+
+#### 1. Propuesta de barrido
+
+Se hace como `taxi_q_learning_train_opt.py` de la práctica 1 (allí α × γ con 10 × 10 valores y un mapa de calor): una **rejilla completa** de dos hiperparámetros, en la que cada combinación se entrena desde cero.
+
+| Hiperparámetro | Valores | Por qué |
+|---|---|---|
+| `learning_rate` | 1e-4 · 2,5e-4 · **5e-4** · 1e-3 · 2e-3 | El más importante en cualquier método de gradiente; escala logarítmica alrededor del valor del paper |
+| `entropy_coef` | 0 · 0,001 · **0,01** · 0,03 · 0,1 | Controla la exploración, el tema central del proyecto (ε de DQN, nivel 6, colapso con entropía 0). Con 0 no hay bonus, como en las diapositivas |
+
+En negrita, los valores que usábamos: nuestra configuración queda en el centro de la rejilla. Condiciones: los 10 niveles, 1,5 M de pasos por combinación (con la configuración base ya estaba en ~85–90 % hacia el primer millón), semilla 0 en todas y evaluación de 100 episodios sorteando. 25 combinaciones × ~17 min ≈ 7 h. Dos mapas de calor: **éxito en la evaluación** (quién aprende) y **éxito medio durante el entrenamiento** (quién aprende antes).
+
+#### 2. `maze_ppo_sweep.py` y `configs/ppo_barrido.yaml`
+
+Doble bucle sobre la rejilla con un `PPOAgent` **nuevo** en cada combinación, como en la práctica ("restart the object so that the Q table and results are reset"). Una fila por combinación en `sweep.csv`, las curvas en `curves.csv` y los mapas en `barrido.html`. Cosas que la práctica no tiene:
+
+- **`--continuar`**: si se corta, salta las combinaciones que ya están en `sweep.csv`. Así un corte no hace perder 7 horas.
+- **Liberar la GPU** entre combinaciones (`del agent`, `torch.cuda.empty_cache()`).
+- **`--solo-grafica`**, para rehacer los mapas.
+
+#### 3. Prueba corta (`--steps 16384`)
+
+Con una sola actualización por combinación los mapas salen con 26–41 % en la evaluación (la política sigue casi aleatoria: entropía 1,383 de un máximo de 1,386) y **100 % en el entrenamiento en todas**. Lo segundo **no es un error**: en una actualización cada entorno da 256 pasos y un episodio solo acaba sin queso a los 500, así que los únicos episodios que terminan son los que encuentran el queso pronto. Con 1,5 M de pasos no pasa. La prueba sirvió para confirmar que el doble bucle, la evaluación, los CSV y los mapas funcionan en la GPU.
+
+#### 4. Idea para después: penalizar los pasos
+
+Adri propone penalizar que haga más pasos de los necesarios. Es factible (restar una cantidad en cada paso), pero lo esperable es que **cambie poco**: con γ < 1 el queso cerca ya vale más que el queso lejos, así que la política óptima (el camino más corto) es la misma. Solo cambia cómo se aprende. Donde se dan vueltas es en los laberintos nuevos, y ahí el problema es que no sabe dónde está el queso: para eso haría falta una recompensa según la distancia (*potential-based shaping*, Ng et al., 1999), que necesita la posición del queso. Encaja con el temario: el Tema 7 parte 3 es "comparación de familias y diseño de recompensas".
+
+**Decisiones**
+
+| Decisión | Motivo |
+|---|---|
+| `learning_rate` × `entropy_coef` | La tasa es lo más importante y la entropía es lo que hemos visto que manda en la exploración |
+| Rejilla completa 5 × 5 y no dos barridos de 5 | Da mapas de calor que muestran la interacción entre los dos |
+| Una semilla en el barrido; las semillas, solo con la mejor | Por tiempo |
+| Penalización por paso después del barrido | El barrido es obligatorio |
+
+---
+
+### Jueves 10 dic · Resultado del barrido, mejor configuración con 3 semillas, penalización y niveles ilimitados
+
+**Qué hemos hecho**
+
+#### 1. Barrido completo: `results/ppo_barrido/20261209-185644/`
+
+(La carpeta `20261209-173900` es la prueba corta.)
+
+**Éxito en la evaluación** (100 episodios en los 10 niveles, sorteando):
+
+| `learning_rate` \ `entropy_coef` | 0 | 0,001 | 0,01 | 0,03 | 0,1 |
+|---|---|---|---|---|---|
+| 2e-3 | 34 % | 75 % | 81 % | 89 % | 45 % |
+| 1e-3 | 83 % | 83 % | **92 %** | **92 %** | 65 % |
+| 5e-4 (paper) | 32 % | 83 % | 83 % | 84 % | 91 % |
+| 2,5e-4 | 63 % | 83 % | **92 %** | **92 %** | 86 % |
+| 1e-4 | 45 % | 50 % | 71 % | 62 % | 89 % |
+
+**Éxito medio durante el entrenamiento** (quién aprende antes):
+
+| `learning_rate` \ `entropy_coef` | 0 | 0,001 | 0,01 | 0,03 | 0,1 |
+|---|---|---|---|---|---|
+| 2e-3 | 63 % | 64 % | 68 % | 59 % | 36 % |
+| 1e-3 | 66 % | 65 % | **82 %** | **83 %** | 69 % |
+| 5e-4 | 57 % | 69 % | 74 % | 78 % | 75 % |
+| 2,5e-4 | 47 % | 67 % | 78 % | 74 % | 73 % |
+| 1e-4 | 34 % | 36 % | 42 % | 45 % | 54 % |
+
+**Qué está pasando**
+
+1. **Sin entropía, aprende y luego colapsa.** Con lr 5e-4 y 2e-3 acaba en 32–34 % (el azar). Las curvas suben al 73–82 % a mitad del entrenamiento y después caen al 25–44 %, con la entropía volviendo a subir. Es el mismo colapso del nivel 5: **el bonus de entropía, que no está en las diapositivas, es necesario.**
+2. **Demasiada entropía con lr alta no aprende.** lr 2e-3 con entropía 0,1 → 45 %, con entropía final 1,38 = el máximo: la política se queda uniforme y el bonus pesa más que la ventaja.
+3. **Con lr baja, aprende despacio** (1e-4: 34–54 % de éxito medio). Ahí la entropía alta compensa (89 % con 0,1).
+4. **Techo del 92 %** en cuatro combinaciones: 9 de 10 (el nivel 6).
+5. **Más entropía, caminos más largos al sortear:** ~20 pasos con entropía ≤ 0,01; 90–220 con 0,1.
+
+La zona buena es **una diagonal**: con más tasa de aprendizaje, algo de entropía (0,01–0,03); con menos, se tolera más. En los extremos, o colapsa o no se decide.
+
+**Mejor configuración: lr = 1e-3 y entropía = 0,01** (92 %, 82 %, 19 pasos). Llega al techo, aprende de las más rápidas y va por el camino más corto, y solo cambia la tasa respecto al paper.
+
+#### 2. Mejor configuración con 3 semillas: `results/ppo_10niveles_mejor/20261210-181947/`
+
+`configs/ppo_10niveles_mejor.yaml` = `ppo_10niveles.yaml` con `learning_rate: 0.001` y `seeds: [0, 1, 2]` (9 829 s).
+
+| Semilla | Vistos, sortear | Vistos, más probable | Nuevos, sortear | Nuevos, más probable |
+|---|---|---|---|---|
+| 0 | **100 %** (10/10) | **100 %** | 42 % | 9 % |
+| 1 | **100 %** (10/10) | **100 %** | 46 % | 11 % |
+| 2 | 90 % (falla el 6; el 7 al 70 %) | 37 % (solo 0, 2 y 5) | 32 % | 4 % |
+| **Media ± desv.** | **96,7 % ± 4,7** | 79 % ± 29,7 | **40 % ± 5,9** | 8 % ± 2,9 |
+
+**Dos semillas resuelven los 10 niveles, incluido el nivel 6**, que no había resuelto nadie (ni el aleatorio, ni DQN, ni PPO con la configuración del paper). La semilla 2 tuvo un **bajón parcial** hacia los 3 M de pasos (del 90 % al 76 %, con la entropía subiendo de 1,06 a 1,27): sorteando se recupera, pero la política más probable se queda con bucles. Es el precio de una tasa de aprendizaje alta: aprende más y más rápido, pero es algo menos estable.
+
+Con esto ya están **todos los requisitos obligatorios de la guía** (barrido de 2 × 5 y varias semillas incluidos).
+
+Para verlo se añadió **`--semilla`** a `maze_ppo_test.py` (antes siempre cargaba `ppo_seed0.pt`):
+
+```powershell
+python maze_ppo_test.py --experimento ppo_10niveles_mejor --greedy --episodios 10
+python maze_ppo_test.py --experimento ppo_10niveles_mejor --semilla 2 --greedy --episodios 5
+```
+
+#### 3. Penalización por paso: código
+
+- `ProcgenVecEnv(..., step_penalty=0.0)`: una línea en `step`, `rewards = rewards - self.step_penalty`. Un valor negativo da error.
+- `maze_ppo_train.py` la lee de **`train.step_penalty`** (por defecto 0). Va en `train` y no en `env` **a propósito**: la evaluación sigue en `ProcgenEnv` con las recompensas originales, así que el éxito y los pasos se comparan directamente con todo lo anterior. Cambia **cómo aprende**, no **cómo se mide**.
+- `configs/ppo_10niveles_penalizacion.yaml` = `ppo_10niveles_mejor.yaml` + `step_penalty: 0.01` (queso en 20 pasos → 9,8; 500 pasos sin queso → −5).
+- 2 tests nuevos → `pytest`: **89 passed**.
+
+#### 4. ¿Ajuste fino a 200 niveles desde el modelo de 10? → mejor niveles ilimitados
+
+Adri propone seguir entrenando el modelo de 10 niveles con 200 (*fine-tuning*, un currículo). Es factible, pero:
+
+- con 200 niveles desde cero **ya resuelve el 97 % de sus 200 laberintos**: lo que flojea es el **64 % en laberintos nuevos**;
+- partir de una red ya entrenada tiende a **generalizar peor** que entrenar desde cero (Igl et al., 2021, lo estudian en Procgen).
+
+Lo que más ayuda a generalizar, según el paper, es entrenar con **más niveles**. Así que se preparó **`configs/ppo_ilimitados.yaml`**: `ppo_200niveles.yaml` con `num_levels: 0` (cada episodio es un laberinto nuevo; las semillas de nivel van hasta ~2 000 millones). Se deja lr = 5e-4 para compararlo limpiamente con el de 200 niveles, y la misma evaluación (niveles 0–199 y laberintos cualesquiera). Expectativa: ~70–90 % en cualquier laberinto, no 100 %.
+
+**Decisiones**
+
+| Decisión | Motivo |
+|---|---|
+| Mejor configuración lr = 1e-3, entropía = 0,01 | Techo del barrido, aprende rápido y por el camino más corto |
+| Repetir también la semilla 0 en `ppo_10niveles_mejor` | Que las 3 semillas tengan exactamente la misma configuración |
+| Penalización solo al entrenar | Las métricas siguen siendo comparables |
+| Niveles ilimitados antes que el ajuste fino | Es lo que más mejora la generalización y completa la figura de la brecha |
+| lr 5e-4 en ilimitados | Un solo cambio respecto al de 200 niveles |
+
+**Problemas y soluciones**
+
+| Problema | Causa | Solución |
+|---|---|---|
+| Combinaciones del barrido de **1 h 45 min** en lugar de ~16 min (toda la fila de lr 5e-4) | El portátil iba lento esa mañana (energía, temperatura o terminal sin el `.venv`) | Comprobar enchufado, modo Rendimiento/Turbo y `torch.cuda.is_available()`. No afecta a los resultados |
+| Hubo que parar el barrido por la noche | — | `--continuar results\ppo_barrido\20261209-185644` |
+| `maze_ppo_test.py` solo cargaba el modelo de la semilla 0 | No tenía opción | `--semilla` |
+
+---
+
+### Viernes 11 dic · Resultado de la penalización y de los niveles ilimitados
+
+**Qué hemos hecho**
+
+#### 1. Penalización por paso: `results/ppo_10niveles_penalizacion/20261210-211922/`
+
+El entrenamiento se cerró por la noche: **las semillas 0 y 1 están completas** (modelo y evaluación) y la 2 se perdió, así que no hay `summary.json`. Como son **las mismas semillas** que en `ppo_10niveles_mejor`, la comparación es directa:
+
+| Semillas 0 y 1 | Sin penalización | **Con penalización (0,01)** |
+|---|---|---|
+| Niveles vistos, sortear | 100 % / 100 % (10/10) | 92 % / 93 % (**9/10**, nunca el 6) |
+| Niveles vistos, más probable | 100 % / 100 % | 92 % / 93 % (sin bucles en los 9) |
+| **Pasos hasta el queso, sortear** | 37,5 / 37,5 | **21 / 17** |
+| Pasos hasta el queso, más probable | 19 / 18 | 17 / 16 |
+| **Laberintos nuevos, sortear** | 42 % / 46 % | **33 % / 23 %** |
+| Laberintos nuevos, más probable | 9 % / 11 % | 9 % / 10 % |
+
+Curva: con penalización se queda en el **90 % desde el primer millón de pasos** (sin penalización llegaba al 100 % hacia los 4 M); la entropía es parecida (~1,1).
+
+**Qué está pasando**
+
+1. **Cumple lo que buscábamos:** sorteando va al queso **en casi la mitad de pasos** (de ~37 a ~19). En los laberintos nuevos también da menos rodeos cuando acierta (59–77 pasos frente a 70–101).
+2. **Pero explora menos:** **pierde el nivel 6** y acierta menos en laberintos nuevos (28 % de media frente a 44 %). Al castigar cada paso deja de compensar recorrer el laberinto buscando caminos largos, que es justo lo que hace falta para el nivel 6 o para un laberinto desconocido.
+3. Confirma lo razonado: la penalización **no cambia la política óptima** (γ ya prefería el camino corto), pero **sí cambia cómo se aprende**: gana eficiencia y pierde exploración. Es el mismo compromiso entre explorar y explotar que con ε en DQN y con la entropía en el barrido.
+
+#### 2. Niveles ilimitados: `results/ppo_ilimitados/20261211-063704/`
+
+25 M de pasos, 121 679 episodios (todos en laberintos distintos), 13 h 34 min.
+
+| | Entrenado con 200 niveles | **Entrenado con ilimitados** |
+|---|---|---|
+| Niveles 0–199 (sortear) | 97 % (memorizados) | **81 %** (para este son nuevos) |
+| **Laberintos cualesquiera (sortear)** | 64 % | **86 %** |
+| Laberintos cualesquiera (más probable) | 33 % | 51 % |
+| Pasos hasta el queso en nuevos (sortear) | ~91 | **~47** |
+
+Curva (bloques de 2,5 M de pasos):
+
+| Pasos (M) | 0 | 2,5 | 5 | 7,5 | 10 | 12,5 | 15 | 17,5 | 20 | 22,5 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Éxito | 0,61 | 0,61 | 0,63 | 0,62 | 0,64 | 0,66 | 0,70 | 0,74 | 0,79 | **0,82** |
+| Pasos por episodio | 261 | 252 | 248 | 253 | 244 | 234 | 211 | 181 | 149 | 131 |
+| Entropía | 1,34 | 1,31 | 1,31 | 1,31 | 1,32 | 1,30 | 1,25 | 1,23 | 1,20 | 1,18 |
+
+**Qué está pasando**
+
+1. **Es el agente que mejor generaliza: 86 % en laberintos que no ha visto nunca.** No puede memorizar caminos, así que aprende a resolver laberintos en general.
+2. **Durante ~12 M de pasos parece que no aprende** (~60 %, el azar). A partir de ahí sube, y **al final sigue subiendo** (0,82): **no ha convergido en 25 M**; con más pasos seguramente mejoraría.
+3. **Con la acción más probable, 51 %:** solo acierta con el queso a 4–6 pasos. Sorteando va bastante directo (~47 pasos, la mitad que el de 200 niveles).
+
+#### 3. La brecha entre niveles vistos y nuevos, completa (experimento E1)
+
+| Niveles de entrenamiento | Vistos (sortear) | Nuevos (sortear) | Brecha |
+|---|---|---|---|
+| 1 (el 5) | 100 % | 30 % (10 episodios) | 70 pp |
+| 10 | 96,7 % ± 4,7 (3 semillas) | 40 % ± 5,9 | ~57 pp |
+| 200 | 97 % | 64 % | 33 pp |
+| **Ilimitados** | 81–86 % | **86 %** | **~0** |
+
+Es el resultado central de Cobbe et al. (2020): con pocos niveles el agente memoriza; con más, la brecha se cierra y el éxito en laberintos nuevos sube.
+
+**Decisiones**
+
+| Decisión | Motivo |
+|---|---|
+| Analizar la penalización con 2 semillas | Son las mismas semillas que sin penalización y la tendencia es clara; la semilla 2 queda opcional |
+| Dar por cerrados los experimentos | Están todos los requisitos y material de sobra para 6 páginas |
+
+**Problemas y soluciones**
+
+| Problema | Causa | Solución |
+|---|---|---|
+| El entrenamiento con penalización se cerró por la noche | `maze_ppo_train.py` no continúa, pero guarda cada semilla al terminarla | Se conservan las semillas 0 y 1; la 2, con un YAML `seeds: [2]` si da tiempo |
+| Ilimitados tardó 13,5 h en lugar de ~4,5 h | La velocidad bajó de ~1 500 a ~400–500 pasos/s desde los 7,5 M (de día: energía o temperatura) | Lanzar los largos de noche, enchufado y en modo Rendimiento |
+
+**Siguiente paso**
+
+1. Gráficas para la memoria: brecha (1 / 10 / 200 / ilimitados), barrido, DQN frente a PPO en 10 niveles, colapso con y sin normalizar, y penalización.
+2. Opcional: semilla 2 de la penalización (~1 h).
+3. **Memoria** (6 páginas en LaTeX, con la declaración de uso de IA), README y repositorio público.
+4. Exposición: diapositivas y vídeo o GIF del agente (el nivel 6 resuelto y el de ilimitados en laberintos nuevos).
+
+---
+
 ## Chuleta de comandos
 
 Todos se ejecutan desde la raíz del proyecto (`C:\proyectos\proyecto-rl-procgen`) con el `.venv` activado.
@@ -1423,7 +1652,7 @@ Todos se ejecutan desde la raíz del proyecto (`C:\proyectos\proyecto-rl-procgen
 | `.venv\Scripts\activate` | Activa el entorno de Python 3.10 | Procgen solo funciona con Python ≤ 3.10 |
 | `pip install -r requirements.txt` | Instala las versiones fijadas | Que los resultados se puedan reproducir |
 | `pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128` | PyTorch con CUDA 12.8 | La RTX 5080 necesita CUDA ≥ 12.8 |
-| `pytest` | Ejecuta todos los tests (`tests/`): **87** al 9 dic | Comprobar que nada se ha roto antes de entrenar |
+| `pytest` | Ejecuta todos los tests (`tests/`): **89** al 11 dic | Comprobar que nada se ha roto antes de entrenar |
 | `pytest tests/test_ppo_agent.py -v` | Los 20 tests de PPO | Comprobar cada paso de PPO |
 | `python -m scripts.probar_entorno --ver` | 5 episodios al azar en una ventana | Ver el entorno antes de programar nada |
 | `python -m scripts.probar_entorno --ver --num-levels 1 --start-level 7 --episodios 3` | Un nivel concreto | Elegir el nivel del punto de control |
@@ -1451,6 +1680,13 @@ Teclas de la ventana: **P** pausa, **S** paso a paso, **F** rápido, **O** ocult
 | `python maze_ppo_train.py --config configs/ppo_nivel5_sin_norm.yaml` | PPO sin normalizar, nivel 5 (~9 min) | Comprobar la causa del colapso: aprende y se mantiene |
 | `python maze_ppo_train.py --config configs/ppo_10niveles.yaml` | PPO, 10 niveles, 5 M pasos (~55 min) | Comparar con los DQN de 10 niveles: 9 de 10 |
 | `python maze_ppo_train.py --config configs/ppo_200niveles.yaml` | PPO, 200 niveles, 25 M pasos (~4,5 h) | Generalización (protocolo del paper) |
+| `python maze_ppo_sweep.py --steps 16384` | Prueba corta del barrido (1 actualización por combinación) | Ver que todo funciona antes de 7 h |
+| `python maze_ppo_sweep.py` | Barrido 5 × 5 lr × entropía en 10 niveles (~7 h) | Requisito de la guía: 2 hiperparámetros × 5 valores |
+| `python maze_ppo_sweep.py --continuar results\ppo_barrido\<fecha-hora>` | Continuar un barrido cortado | No perder las combinaciones hechas |
+| `python maze_ppo_sweep.py --solo-grafica results\ppo_barrido\<fecha-hora>` | Rehacer `barrido.html` | — |
+| `python maze_ppo_train.py --config configs/ppo_10niveles_mejor.yaml` | Mejor configuración, 3 semillas (~3 h) | Requisito de la guía: varias semillas |
+| `python maze_ppo_train.py --config configs/ppo_10niveles_penalizacion.yaml` | Con penalización por paso, 3 semillas (~3 h) | Diseño de recompensas |
+| `python maze_ppo_train.py --config configs/ppo_ilimitados.yaml` | Niveles ilimitados, 25 M pasos (~4,5 h; 13,5 h si va lento) | Generalización sin nada que memorizar |
 | Ctrl + C | Para un entrenamiento en marcha | Si se ha lanzado por error; después, borrar su carpeta vacía con `Remove-Item -Recurse` |
 | `comando1; comando2` | Encadena dos entrenamientos | Dejarlos solos (portátil enchufado y sin suspensión) |
 
@@ -1465,6 +1701,7 @@ Teclas de la ventana: **P** pausa, **S** paso a paso, **F** rápido, **O** ocult
 | `python maze_dqn_test.py ... --epsilon 0.05` | 5 % de acciones al azar | Romper los bucles de la voraz |
 | `python maze_ppo_test.py --experimento <exp>` | El último modelo de PPO juega sorteando con π | Ver al agente PPO |
 | `python maze_ppo_test.py --experimento <exp> --greedy` | Con la acción más probable | Comparar con la voraz de DQN (bucles en niveles nuevos) |
+| `python maze_ppo_test.py --experimento ppo_10niveles_mejor --semilla 2 --greedy` | El modelo de otra semilla | Ver la semilla que falla |
 | `python maze_ppo_test.py --experimento <exp> --niveles test --sin-ventana --episodios 100` | Solo números en laberintos nuevos | Medir la generalización |
 | `type results\<exp>\<fecha-hora>\summary.json` | Muestra el resumen | Ver los números finales |
 | `python plot_results_html.py` | Tabla y curvas de todas las ejecuciones en `results/dqn_experiments.html` | Comparar experimentos de un vistazo (como la práctica 2) |
@@ -1849,9 +2086,34 @@ Igual que `maze_dqn_train.py` (función `train_ppo(config_file, total_steps=None
 
 ### `maze_ppo_test.py`
 
-Igual que `maze_dqn_test.py`, con `--greedy` en lugar de `--epsilon` y `--experimento` por defecto `ppo_nivel5`.
+Igual que `maze_dqn_test.py`, con `--greedy` en lugar de `--epsilon`, `--experimento` por defecto `ppo_nivel5` y **`--semilla`** (qué modelo cargar: `models/ppo_seed<semilla>.pt`).
 
-### `tests/test_procgen_vec_env.py` (7 tests)
+### `maze_ppo_sweep.py` y `configs/ppo_barrido.yaml`
+
+**Base:** `taxi_q_learning_train_opt.py` (práctica 1).
+
+| Función | Qué hace |
+|---|---|
+| `sweep_ppo(config_file, total_steps, run_dir)` | Doble bucle sobre `config['sweep']` (dos listas): por cada pareja, `PPOAgent` nuevo → `train` → `test` → fila en `sweep.csv`; salta las ya hechas |
+| `train_and_evaluate(config, params, seed)` | Entrena con `ProcgenVecEnv`, evalúa en `ProcgenEnv` (sorteando, niveles de entrenamiento) y libera la GPU |
+| `append_row(path, row)` | Añade una fila a un CSV sin borrar lo anterior (permite continuar) |
+| `plot_sweep(run_dir, names)` | Dos mapas de calor plotly con el porcentaje en cada casilla → `barrido.html` |
+
+Argumentos: `--config`, `--steps`, `--continuar <carpeta>`, `--solo-grafica <carpeta>`. `sweep.csv`: `learning_rate, entropy_coef, seed, success_eval, steps_eval, steps_success_eval, success_final_train, success_mean_train, entropy_final, episodes, time_s`. `curves.csv`: las filas de `updates` de cada combinación. `ppo_barrido.yaml`: los parámetros de `ppo_10niveles` con `total_steps: 1500000`, `sweep: {learning_rate: [...], entropy_coef: [...]}` y evaluación solo en los niveles vistos.
+
+### Penalización por paso (`step_penalty`)
+
+`ProcgenVecEnv(..., step_penalty=0.0)` resta esa cantidad a la recompensa en cada paso (≥ 0). `maze_ppo_train.py` la lee de `train.step_penalty` (por defecto 0): **solo se aplica al entrenar**; la evaluación usa las recompensas originales. Tests: `test_penalizacion_por_paso` (retorno = 10 − 0,01·pasos con queso, −5 sin queso) y `test_penalizacion_negativa`.
+
+### YAML de los últimos experimentos
+
+| YAML | Base | Cambio |
+|---|---|---|
+| `ppo_10niveles_mejor` | `ppo_10niveles` | `learning_rate: 0.001`, `seeds: [0, 1, 2]` |
+| `ppo_10niveles_penalizacion` | `ppo_10niveles_mejor` | `train.step_penalty: 0.01` |
+| `ppo_ilimitados` | `ppo_200niveles` | `train.levels.num_levels: 0` (ilimitados) |
+
+### `tests/test_procgen_vec_env.py` (9 tests: los 7 de la tabla y los 2 de la penalización)
 
 | Test | Qué comprueba |
 |---|---|
@@ -1891,6 +2153,8 @@ Igual que `maze_dqn_test.py`, con `--greedy` en lugar de `--epsilon` y `--experi
 - Dabney, W., Ostrovski, G. y Barreto, A. (2021). *Temporally-Extended ε-Greedy Exploration*. ICLR (ε*z*-greedy).
 - Kostrikov, I., Yarats, D. y Fergus, R. (2021). *Image Augmentation Is All You Need: Regularizing Deep Reinforcement Learning from Pixels*. ICLR (DrQ, *random shift*).
 - Sutton, R. S. y Barto, A. G. (2018). *Reinforcement Learning: An Introduction* (2.ª ed.), cap. 7 (*n-step bootstrapping*) y cap. 13 (gradiente de política, actor-crítico).
+- Igl, M., Farquhar, G., Luketina, J., Böhmer, W. y Whiteson, S. (2021). *Transient Non-Stationarity and Generalisation in Deep Reinforcement Learning*. ICLR.
+- Ng, A. Y., Harada, D. y Russell, S. (1999). *Policy invariance under reward transformations: Theory and application to reward shaping*. ICML.
 - Schulman, J., Wolski, F., Dhariwal, P., Radford, A. y Klimov, O. (2017). *Proximal Policy Optimization Algorithms*. arXiv:1707.06347 (PPO).
 - Schulman, J., Moritz, P., Levine, S., Jordan, M. y Abbeel, P. (2016). *High-Dimensional Continuous Control Using Generalized Advantage Estimation*. ICLR (GAE).
 

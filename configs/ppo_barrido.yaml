@@ -1,0 +1,39 @@
+# Barrido de 2 hiperparámetros x 5 valores con PPO en los 10 niveles (como taxi_q_learning_train_opt.py)
+# Base: ppo_10niveles.yaml; cada combinación se entrena desde cero con la misma semilla
+experiment: ppo_barrido
+
+agent:
+  type: ppo
+  params:                        # valores fijos (los de ppo_10niveles.yaml)
+    network: impala
+    gamma: 0.999
+    lam: 0.95
+    learning_rate: 0.0005        # lo sustituye el barrido
+    n_steps: 256
+    n_epochs: 3
+    n_minibatches: 8
+    clip_epsilon: 0.2
+    entropy_coef: 0.01           # lo sustituye el barrido
+    normalize_advantages: false
+    max_grad_norm: 0.5
+
+sweep:                           # rejilla completa: 5 x 5 = 25 entrenamientos
+  learning_rate: [0.0001, 0.00025, 0.0005, 0.001, 0.002]
+  entropy_coef: [0.0, 0.001, 0.01, 0.03, 0.1]
+
+env:
+  env_name: maze
+  distribution_mode: easy
+
+train:
+  total_steps: 1500000           # por combinación: 91 actualizaciones (~15 min a ~1 650 pasos/s)
+  num_envs: 64
+  levels: {start_level: 0, num_levels: 10}   # niveles 0-9
+
+seeds: [0]                       # la misma semilla en todas las combinaciones
+
+eval:
+  episodes: 100
+  policies: [sample]             # la política de PPO
+  train_levels: {start_level: 0, num_levels: 10}
+  test_levels: {start_level: 0, num_levels: 0}   # no se usa en el barrido (por tiempo)
