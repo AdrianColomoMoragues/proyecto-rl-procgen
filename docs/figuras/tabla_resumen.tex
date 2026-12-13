@@ -1,0 +1,20 @@
+% Generado por plot_memoria.py
+\begin{tabular}{llcccc}
+\hline
+ & & \multicolumn{2}{c}{Niveles de entrenamiento} & \multicolumn{2}{c}{Laberintos nuevos} \\
+Agente & Niveles & voraz & con azar & voraz & con azar \\
+\hline
+DQN · IMPALA & 10 & 46 & 56 & 1 & 16 \\
+Double DQN + multi-step ($n=3$), 1,2 M & 10 & 67 & 67 & 4 & 19 \\
+Double DQN + multi-step ($n=5$), más exploración & 10 & 48 & 74 & 5 & 20 \\
+PPO, lr $5\cdot10^{-4}$ & 10 & 92 & 92 & 6 & 34 \\
+PPO, lr $10^{-3}$ (3 semillas) & 10 & 79 $\pm$ 30 & 97 $\pm$ 5 & 8 $\pm$ 3 & 40 $\pm$ 6 \\
+PPO, lr $10^{-3}$ + penalización (2 semillas) & 10 & 92 $\pm$ 1 & 92 $\pm$ 1 & 10 $\pm$ 1 & 28 $\pm$ 5 \\
+PPO, 25 M & 200 & 97 & 97 & 33 & 64 \\
+PPO, 25 M & $\infty^{*}$ & 44 & 81 & 51 & 86 \\
+\hline
+\end{tabular}
+
+% Éxito en la evaluación (%, 100 episodios). Voraz: DQN con ε = 0 y PPO con la acción más probable;
+% con azar: DQN con ε = 0,05 y PPO sorteando con π. *Con niveles ilimitados, la columna
+% "niveles de entrenamiento" es la evaluación en los niveles 0-199, que este agente no ha visto.

@@ -1,0 +1,124 @@
+% !TeX root = ../main.tex
+\section{Diseño experimental}
+\label{sec:diseno}
+
+Los experimentos se identifican como en el Anexo~\ref{sec:anexo-hiper}: A1 es el
+agente aleatorio, D1--D7 los de DQN y P1--P8 los de PPO.
+
+\subsection{Presupuesto}
+
+Todos los entrenamientos se han hecho en mi portátil (GPU NVIDIA RTX~5080
+Laptop, Windows~11, Python~3.10, PyTorch~2.11 con CUDA~12.8). El límite práctico
+ha sido que un experimento cupiera en una noche, unas 14 horas. Para los
+experimentos de generalización (P7 y P8) uso los 25 millones de pasos del modo
+\texttt{easy} de Cobbe et al.~\cite{cobbe2020procgen}. La
+Tabla~\ref{tab:presupuesto} resume el coste de cada experimento: en total, unos
+124 millones de pasos de entorno y unas 59 horas de cálculo.
+
+\begin{table}[t]
+  \centering
+  \caption{Presupuesto de cómputo: pasos de entorno (sumando todas las semillas
+  y, en P4, las 25 combinaciones del barrido) y tiempo total de entrenamiento y
+  evaluación.}
+  \label{tab:presupuesto}
+  \begin{tabular}{@{}llrr@{\hspace{2.5em}}llrr@{}}
+    \toprule
+    Id & Niveles & Pasos & Horas & Id & Niveles & Pasos & Horas \\
+    \midrule
+    D1 & 5     & 0,2\,M & 0,5  & P1 & 5          & 1\,M    & 0,2  \\
+    D2 & 5     & 0,2\,M & 0,3  & P2 & 5          & 1\,M    & 0,2  \\
+    D3 & 0--199 & 1\,M  & 2,5  & P3 & 0--9       & 5\,M    & 0,9  \\
+    D4 & 0--9  & 0,4\,M & 1,6  & P4 & 0--9       & 37,5\,M & 13,8 \\
+    D5 & 0--9  & 0,4\,M & 1,2  & P5 & 0--9       & 15\,M   & 2,7  \\
+    D6 & 0--9  & 1,2\,M & 3,5  & P6 & 0--9       & 10\,M   & 2,1  \\
+    D7 & 0--9  & 1,2\,M & 11,4 & P7 & 0--199     & 25\,M   & 4,6  \\
+       &       &        &      & P8 & ilimitados & 25\,M   & 13,7 \\
+    \midrule
+    \multicolumn{2}{@{}l}{Total DQN} & 4,6\,M & 21,0
+      & \multicolumn{2}{l}{Total PPO} & 119,5\,M & 38,2 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+La diferencia de velocidad entre los dos métodos es grande: DQN entrena entre
+30 y 180 pasos por segundo, porque juega un solo laberinto y hace una
+actualización de la red cada pocos pasos, mientras que PPO, con 64 laberintos en
+paralelo, supera los 1\,500. Por eso PPO recibe muchos más pasos con menos
+horas. Los entrenamientos más largos (D7, parte del barrido P4 y P8) se
+alargaron porque el portátil pasó a modo reposo durante la noche y rendía mucho
+menos: con PPO, en torno a 300 pasos por segundo en reposo frente a más de
+1\,500 en modo normal, unas cinco veces menos. Así, D7 tardó 11,4 horas en
+lugar de las 3 previstas, las combinaciones del barrido con tasa de aprendizaje
+$5\cdot10^{-4}$ tardaron unas 1,7 horas cada una en lugar de 15 minutos, y P8
+necesitó 13,7 horas.
+
+\subsection{Semillas}
+
+Cada semilla fija la inicialización de las redes, las decisiones aleatorias del
+agente y los niveles que se sortean. Por el presupuesto, la mayoría de
+experimentos se han hecho con una sola semilla (la 0), y he reservado varias
+para los resultados principales: 5 en el agente aleatorio (A1), 3 en la mejor
+configuración de PPO en 10 niveles (P5) y 2 en el experimento de penalización
+(P6). Cuando hay varias semillas doy la media y la desviación típica entre ellas;
+los resultados con una sola semilla deben leerse como orientativos.
+
+\subsection{Barrido de hiperparámetros}
+
+El barrido (P4) estudia los dos hiperparámetros de PPO que más influyen en el
+equilibrio entre aprender rápido y seguir explorando: la tasa de aprendizaje,
+con los valores $\{10^{-4},\ 2{,}5\cdot10^{-4},\ 5\cdot10^{-4},\ 10^{-3},\
+2\cdot10^{-3}\}$, y el coeficiente de entropía $c_H$, con
+$\{0,\ 0{,}001,\ 0{,}01,\ 0{,}03,\ 0{,}1\}$. La rejilla completa son 25
+entrenamientos en los 10 niveles, de 1,5 millones de pasos cada uno y con la
+misma semilla, de modo que solo cambian los dos hiperparámetros. Hago el barrido
+con PPO y no con DQN porque cada combinación tarda unos 15 minutos frente a
+varias horas. Para cada combinación registro el éxito en la evaluación final, el
+éxito medio durante todo el entrenamiento (que mide también la rapidez y la
+estabilidad) y los pasos que necesita para llegar al queso. Elijo la combinación
+con más éxito en la evaluación y, si hay empate, la que llega con menos pasos;
+esa configuración se vuelve a entrenar con 5 millones de pasos y 3 semillas (P5).
+
+\subsection{Criterio de evaluación}
+
+La evaluación se hace siempre aparte del entrenamiento, con el modelo final
+congelado y sin exploración añadida, en dos conjuntos de niveles: los de
+entrenamiento (\emph{vistos}) y niveles ilimitados (\emph{nuevos}). Se juegan
+100 episodios en cada conjunto, salvo en los experimentos de un solo nivel, que
+solo necesitan 10.
+
+La métrica principal es el \textbf{porcentaje de éxito}: la fracción de episodios
+en los que el ratón llega al queso antes de 500 pasos. Como la recompensa solo
+vale 10 al llegar, el retorno medio sin descontar es exactamente diez veces el
+éxito, así que el éxito resume lo mismo y se interpreta mejor. Como métrica
+secundaria uso los \textbf{pasos medios en los episodios con éxito}, que miden
+lo directo que es el camino. La \textbf{brecha de generalización} es la
+diferencia entre el éxito en niveles vistos y en niveles nuevos.
+
+Cada agente se evalúa con dos políticas:
+\begin{itemize}
+  \item \textbf{DQN}: la política voraz ($\varepsilon=0$) y, de D4 a D7, también
+        con $\varepsilon=0{,}05$, como se hace en Atari~\cite{mnih2015}, para
+        ver si un poco de azar saca a la política de bucles.
+  \item \textbf{PPO}: sorteando la acción con la política aprendida
+        (\emph{muestreo}, la forma natural de usar PPO) y eligiendo siempre la
+        acción más probable (\emph{voraz}).
+\end{itemize}
+El agente aleatorio (A1), con un 57\,\% de éxito en niveles nuevos, es la
+referencia que marca si un agente ha aprendido algo útil.
+
+\subsection{Reproducibilidad}
+
+Cada ejecución guarda en \texttt{results/<experimento>/<fecha-hora>/}:
+\begin{itemize}
+  \item \texttt{config.json}: el YAML usado, la fecha, el \emph{commit} de git,
+        las versiones de las librerías, la GPU y el comando ejecutado;
+  \item \texttt{train.csv}: una fila por episodio de entrenamiento (y, en PPO,
+        \texttt{updates.csv} con una fila por actualización: pérdidas y
+        entropía);
+  \item \texttt{eval.csv} y \texttt{summary.json}: los episodios de evaluación
+        y su resumen (media y desviación entre semillas).
+\end{itemize}
+Estos resultados en crudo están en el repositorio y las figuras de la
+Sección~\ref{sec:resultados} se generan a partir de ellos con un único script
+(\texttt{plot\_memoria.py}). Los modelos entrenados (\texttt{.pt}) no se suben
+por su tamaño.

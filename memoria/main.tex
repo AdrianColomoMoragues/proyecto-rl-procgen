@@ -1,0 +1,45 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Idioma y letra ---
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{microtype}                % mejor reparto de espacios: evita líneas que se salen
+
+% --- Matemáticas, figuras y tablas ---
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\graphicspath{{../docs/figuras/}}
+
+% --- Enlaces y bibliografía ---
+\usepackage[hidelinks]{hyperref}
+\usepackage[numbers,sort&compress]{natbib}
+
+% Portada provisional (la de verdad, al final, en portada.tex)
+\title{Aprender a salir del laberinto:\\DQN y PPO en Procgen Maze}
+\author{Adrián Colomo Moragues}
+\date{Diciembre de 2026}
+
+\begin{document}
+	\unaccentedoperators % "max" sin tilde en fórmulas
+	\maketitle
+	
+	\input{secciones/01_introduccion}
+	\input{secciones/02_entorno_mdp}
+	\input{secciones/03_metodos}
+	\input{secciones/04_diseno_experimental}
+	\input{secciones/05_resultados}
+	\input{secciones/06_discusion}
+	\input{secciones/07_conclusiones}
+	\input{secciones/08_declaracion_ia}
+	
+	\bibliographystyle{unsrtnat}
+	\bibliography{referencias}
+	
+	\appendix
+	\input{anexos/A_hiperparametros}
+	
+\end{document}

@@ -1,0 +1,147 @@
+% !TeX root = ../main.tex
+\section{Métodos}
+\label{sec:metodos}
+
+\subsection{Baselines}
+
+\paragraph{Agente aleatorio.} Elige en cada paso una de las cuatro acciones con
+la misma probabilidad. Es la referencia mínima: cualquier agente que aprenda
+debe superarlo, y en Maze no es un listón trivial, porque un laberinto pequeño
+puede resolverse por azar dentro de los 500 pasos.
+
+\paragraph{Agente básico: DQN con la red original.} Como punto de partida uso
+DQN tal y como se propuso para Atari~\cite{mnih2015}, con su red convolucional
+original (Sección~\ref{sec:redes}). Las mejoras posteriores se justifican
+comparándolas con esta versión.
+
+\subsection{DQN}
+\label{sec:dqn}
+
+DQN~\cite{mnih2015,tema7a} aproxima la función de valor de acción $Q(s,a)$ con
+una red neuronal de parámetros $\theta$, ya que con imágenes no es posible
+guardar una tabla Q. El agente actúa con una política $\varepsilon$-voraz cuya
+$\varepsilon$ decrece exponencialmente con los pasos, guarda cada transición
+$(s, a, r, s', d)$ en una \emph{memoria de repetición} y, en cada actualización,
+toma un minilote al azar de esa memoria y minimiza el error de Huber entre
+$Q_\theta(s,a)$ y el objetivo
+\begin{equation}
+  y = r + \gamma\,(1-d)\,\max_{a'} Q_{\theta^-}(s', a'),
+  \label{eq:dqn}
+\end{equation}
+donde $d=1$ solo si el episodio ha terminado de verdad (\emph{terminated}),
+nunca por truncamiento, y $\theta^-$ son los parámetros de una \emph{red
+objetivo} que se copian de $\theta$ cada $C$ pasos. La memoria rompe la
+correlación entre transiciones consecutivas y la red objetivo evita que el
+objetivo cambie en cada actualización; ambas son las dos ideas que hacen estable
+DQN. Uso Adam y recorto los gradientes, como en el código del Tema~7.
+
+Sobre esta base añado dos mejoras de Rainbow~\cite{hessel2018rainbow} que atacan
+los problemas observados en Maze:
+\begin{itemize}
+  \item \textbf{Double DQN}~\cite{vanhasselt2016double}. El máximo de la
+        ecuación~\eqref{eq:dqn} tiende a sobrestimar los valores. Double DQN
+        elige la acción con la red principal y la evalúa con la red objetivo:
+        $y = r + \gamma\,(1-d)\,Q_{\theta^-}\!\big(s', \arg\max_{a'} Q_\theta(s',a')\big)$.
+  \item \textbf{Retorno a $n$ pasos}~\cite{sutton2018}. Con una recompensa tan
+        dispersa, el objetivo de un paso tarda mucho en propagar el $+10$ del
+        queso hacia atrás. Usando $n$ recompensas reales,
+        $y = \sum_{k=0}^{n-1}\gamma^k r_{t+k+1} + \gamma^n (1-d)\max_{a'} Q_{\theta^-}(s_{t+n}, a')$,
+        la información avanza $n$ casillas por actualización.
+\end{itemize}
+
+\subsection{Redes convolucionales}
+\label{sec:redes}
+
+Las dos redes reciben la imagen $3\times64\times64$, la dividen entre 255 y
+terminan en una capa lineal con una salida por acción
+(Tabla~\ref{tab:redes}).
+
+\begin{table}[t]
+  \centering
+  \caption{Redes convolucionales utilizadas.}
+  \label{tab:redes}
+  \begin{tabular}{@{}p{2.7cm}p{5.8cm}p{6cm}@{}}
+    \toprule
+     & Red de DQN (Nature)~\cite{mnih2015} & Red IMPALA~\cite{espeholt2018impala} \\
+    \midrule
+    Convoluciones & $32$ filtros $8{\times}8$, paso 4\newline $64$ filtros $4{\times}4$, paso 2\newline $64$ filtros $3{\times}3$, paso 1
+                  & 3 bloques de 16, 32 y 32 canales;\newline cada uno: conv.\ $3{\times}3$, \emph{max-pooling}\newline y 2 bloques residuales \\
+    Capa densa    & 512 & 256 \\
+    Parámetros    & 602\,788 & 623\,172 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Con la red original, DQN no aprende ni un solo nivel: la red devuelve casi los
+mismos valores en todos los estados. El motivo es que el ratón ocupa muy pocos
+píxeles (entre dos estados consecutivos cambia en torno al 3\,\% de la imagen) y
+la primera convolución, de $8{\times}8$ con paso 4, mezcla esa información con
+el fondo. Para comprobarlo entrené las dos redes, de forma supervisada, a
+predecir la posición del ratón a partir de la imagen: tras 400 actualizaciones el
+error cuadrático medio fue de $0{,}997$ con la red original (equivalente a no
+saber nada) y de $0{,}02$ con IMPALA. IMPALA usa filtros pequeños de
+$3{\times}3$ y conexiones residuales~\cite{he2016resnet}, que conservan los
+detalles finos, y es la red que Cobbe et al.~\cite{cobbe2020procgen} usan en
+Procgen. Con casi el mismo número de parámetros, es la que uso en el resto del
+trabajo, tanto en DQN como en PPO.
+
+\subsection{PPO}
+\label{sec:ppo}
+
+PPO~\cite{schulman2017ppo,tema7b} es un método de gradiente de política de tipo
+actor-crítico. El \emph{actor} es una política estocástica
+$\pi_\theta(a\mid s)$, una distribución categórica sobre las cuatro acciones, y
+el \emph{crítico} estima el valor $V_\phi(s)$; cada uno es una red IMPALA con su
+propio optimizador. El entrenamiento alterna dos fases:
+
+\paragraph{Recogida de experiencia.} Se juegan 64 laberintos en paralelo durante
+256 pasos con la política actual, lo que da $16\,384$ transiciones por
+actualización. La ventaja de cada acción se estima con GAE~\cite{schulman2016gae}:
+\begin{equation}
+  \delta_t = r_{t+1} + \gamma\,(1-d_{t+1})\,V_\phi(s_{t+1}) - V_\phi(s_t),
+  \qquad
+  \hat{A}_t = \sum_{l\ge 0} (\gamma\lambda)^l\,\delta_{t+l},
+  \label{eq:gae}
+\end{equation}
+donde $\lambda$ regula el equilibrio entre sesgo y varianza.
+
+\paragraph{Actualización.} Durante $K=3$ pasadas por los datos, en 8 minilotes,
+el actor maximiza el objetivo con recorte
+\begin{equation}
+  L^{\text{CLIP}}(\theta) = \mathbb{E}_t\Big[\min\big(\rho_t \hat{A}_t,\;
+  \text{clip}(\rho_t, 1-\epsilon, 1+\epsilon)\,\hat{A}_t\big)\Big]
+  + c_H\,\mathcal{H}\big(\pi_\theta(\cdot\mid s_t)\big),
+  \qquad
+  \rho_t = \frac{\pi_\theta(a_t\mid s_t)}{\pi_{\theta_\text{old}}(a_t\mid s_t)},
+  \label{eq:ppo}
+\end{equation}
+y el crítico minimiza el error cuadrático entre $V_\phi(s_t)$ y el retorno
+estimado $\hat{A}_t + V_{\phi_\text{old}}(s_t)$. El recorte impide que la
+política cambie demasiado respecto a la que recogió los datos, lo que permite
+reutilizarlos varias veces sin que el aprendizaje se desestabilice, y el término
+de entropía $\mathcal{H}$ con coeficiente $c_H$ mantiene la exploración.
+
+Los hiperparámetros por defecto son los de Cobbe et al.~\cite{cobbe2020procgen}
+($\gamma=0{,}999$, $\lambda=0{,}95$, $\epsilon=0{,}2$, $c_H=0{,}01$,
+tasa de aprendizaje $5\cdot10^{-4}$), con una diferencia: no normalizo las
+ventajas dentro de cada minilote. Con un solo nivel, cuando el agente ya
+resuelve todos los episodios en el mismo número de pasos las ventajas son casi
+constantes, y normalizarlas amplifica el ruido hasta que la política colapsa
+(Sección~\ref{sec:resultados}).
+
+Frente a DQN, PPO aprovecha mejor el hardware: al jugar 64 laberintos a la vez
+y actualizar con lotes grandes entrena unas 14 veces más pasos por segundo en
+mi portátil, y su política estocástica explora sin necesidad de una
+$\varepsilon$ externa.
+
+\subsection{Implementación}
+
+Todo el código es propio, en PyTorch, sin usar librerías de agentes como
+Stable-Baselines3, y sigue la estructura del código de las prácticas de la
+asignatura. El repositorio se organiza en \texttt{envs/} (el \emph{wrapper} y la
+versión en paralelo del entorno), \texttt{agents/} (memoria de repetición,
+redes, DQN y PPO), \texttt{configs/} (un archivo YAML por experimento),
+\texttt{results/} (resultados en crudo en CSV y JSON) y \texttt{tests/}
+(pruebas con \texttt{pytest}). Cada experimento se lanza con un script de
+entrenamiento y otro de evaluación (\texttt{maze\_dqn\_train.py},
+\texttt{maze\_ppo\_train.py}, etc.) a partir de su YAML.

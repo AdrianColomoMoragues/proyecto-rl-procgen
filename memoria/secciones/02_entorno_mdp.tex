@@ -1,0 +1,81 @@
+% !TeX root = ../main.tex
+\section{Entorno y formulación como MDP}
+\label{sec:entorno}
+
+\subsection{Procgen Maze}
+
+Procgen~\cite{cobbe2020procgen,procgenrepo} es un conjunto de 16 videojuegos en 2D cuyos niveles se generan de forma procedural: cada nivel queda determinado por un número entero, su \emph{semilla}, de modo que la misma semilla produce siempre el mismo nivel. En \emph{Maze} el jugador controla a un ratón que debe encontrar el único queso del laberinto. La forma del laberinto, su tamaño y la posición del queso cambian de un nivel a otro. Utilizo el modo de dificultad \texttt{easy}, que Cobbe et al.\ proponen para experimentar con menos recursos de cómputo.
+
+% PENDIENTE: cuando exista docs/figuras/fig0_niveles.pdf, añadir la figura
+% de los niveles y citarla en el párrafo anterior con (Figura~\ref{fig:niveles}).
+
+\subsection{Formulación como MDP}
+
+Siguiendo el Tema~6~\cite{tema6}, formulo el problema como un proceso de decisión de Markov $(\mathcal{S}, \mathcal{A}, T, R, \gamma)$, cuyos elementos se resumen en la Tabla~\ref{tab:mdp}.
+
+\begin{table}[t]
+	\centering
+	\caption{Elementos del MDP de Procgen Maze.}
+	\label{tab:mdp}
+	\begin{tabular}{@{}lp{12cm}@{}}
+		\toprule
+		Elemento & Definición \\
+		\midrule
+		Estados $\mathcal{S}$ & Imagen RGB de $64\times64$ píxeles con el laberinto
+		completo, el ratón y el queso; el agente la recibe como un tensor
+		$3\times64\times64$ de enteros entre 0 y 255. \\
+		Acciones $\mathcal{A}$ & Cuatro movimientos: 0~$\uparrow$, 1~$\rightarrow$,
+		2~$\downarrow$, 3~$\leftarrow$ (de las 15 combinaciones de botones
+		de Procgen). \\
+		Transición $T$ & Determinista dentro de un nivel: el ratón se desplaza en
+		la dirección elegida salvo que haya una pared. \\
+		Recompensa $R$ & $+10$ al llegar al queso y $0$ en cualquier otro paso. \\
+		Estado inicial & Nivel elegido al azar entre los permitidos
+		(Sección~\ref{sec:protocolo}); el ratón empieza abajo a la izquierda. \\
+		Fin de episodio & \emph{Terminated} al llegar al queso; \emph{truncated}
+		al cumplirse 500 pasos sin llegar. \\
+		Descuento $\gamma$ & Lo fija el agente, no el entorno: $0{,}99$ en DQN y
+		$0{,}999$ en PPO. \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\paragraph{Propiedad de Markov.} La imagen muestra el laberinto entero y la posición del ratón, y el juego no tiene velocidades ni elementos ocultos, por lo que la observación contiene toda la información necesaria para decidir: el problema es un MDP y no un MDP parcialmente observable.
+
+\paragraph{Acciones.} De las 15 acciones de Procgen, la mayoría no tienen efecto en Maze (botones de otros juegos) o son diagonales o la acción nula. Quedarme con los cuatro movimientos, en el mismo orden que \emph{CliffWalking} en el Tema~6, reduce el espacio que el agente tiene que explorar sin limitar lo que puede hacer.
+
+\paragraph{Recompensa dispersa.} El agente solo recibe recompensa al final, si llega al queso en el paso $T$. El retorno del episodio es entonces 
+\begin{equation}
+	G_0 = \sum_{t=0}^{T-1} \gamma^{t} r_{t+1} = 10\,\gamma^{T-1},
+	\label{eq:retorno}
+\end{equation}
+que es mayor cuanto antes llegue el ratón: maximizar el retorno equivale a encontrar el camino más corto. A cambio, mientras el agente no encuentra el queso por azar no recibe ninguna señal, lo que hace que la exploración sea la parte difícil del problema.
+
+\paragraph{Terminación y truncamiento.} Distinguir los dos finales de episodio es importante para el aprendizaje: al llegar al queso el episodio termina de verdad y el valor del estado siguiente es cero, mientras que al cumplirse los 500 pasos el episodio se corta por tiempo y el ratón seguía teniendo un valor futuro, por lo que el objetivo de aprendizaje debe seguir estimándolo.
+
+\subsection{Protocolo de entrenamiento y evaluación}
+\label{sec:protocolo}
+
+Procgen permite elegir qué niveles usa el entorno con dos parámetros, \texttt{start\_level} ($s$) y \texttt{num\_levels} ($n$): en cada episodio se sortea un nivel entre $s$ y $s+n-1$, y con $n=0$ los niveles son ilimitados. Entreno con cuatro conjuntos de niveles: uno solo (el nivel~5), 10 (niveles 0--9), 200 (niveles 0--199, el protocolo \texttt{easy} de Cobbe et al.~\cite{cobbe2020procgen}) e ilimitados. Para medir la generalización evalúo siempre también con niveles ilimitados: la semilla se sortea entre más de $2\,000$ millones de valores, así que en la práctica son laberintos que el agente no ha visto. La diferencia entre el éxito en los niveles de entrenamiento y en estos niveles nuevos es la \emph{brecha de generalización}.
+
+\subsection{Adaptación a Gymnasium}
+
+La última versión de Procgen (0.10.7) solo funciona con Python~3.10 y con la API
+antigua de Gym. Por eso implementé un \emph{wrapper} propio, \texttt{ProcgenEnv}
+(\texttt{envs/procgen\_wrapper.py}), que ofrece la interfaz de
+Gymnasium~\cite{towers2024gymnasium} vista en clase y se encarga de:
+\begin{itemize}
+	\item devolver en \texttt{step} los cinco valores de Gymnasium, separando
+	\emph{terminated} y \emph{truncated};
+	\item traducir las cuatro acciones a los códigos de Procgen
+	($\uparrow{=}5$, $\rightarrow{=}7$, $\downarrow{=}3$, $\leftarrow{=}1$);
+	\item entregar la imagen con los canales primero ($3\times64\times64$), que es
+	el formato que espera PyTorch;
+	\item crear el juego directamente con \texttt{ProcgenGym3Env}, porque la
+	conversión automática de \texttt{gym3} ignora los reinicios a mitad de
+	episodio.
+\end{itemize}
+El entorno está registrado como \texttt{Procgen-v0}, pasa la comprobación
+\texttt{check\_env} de Gymnasium y tiene sus propios tests. Para PPO uso además
+una versión que ejecuta varios juegos en paralelo
+(Sección~\ref{sec:metodos}).

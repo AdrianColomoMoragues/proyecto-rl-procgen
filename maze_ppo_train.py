@@ -59,6 +59,10 @@ def train_ppo(config_file='configs/ppo_nivel5.yaml', total_steps=None):
             params = {**config['agent']['params'], 'seed': seed}
             agent = PPOAgent(environment=environment, params=params)
             print(f'\nsemilla {seed} | dispositivo {agent.device}')
+            init_model = config['train'].get('init_model')   # continuar desde un modelo ya entrenado
+            if init_model:
+                agent.read_model(init_model.format(seed=seed))
+                print('pesos iniciales de', init_model.format(seed=seed))
             results_train = agent.train(total_steps=config['train']['total_steps'])
             environment.close()
             for result in results_train:

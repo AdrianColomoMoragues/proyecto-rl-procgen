@@ -1,0 +1,17 @@
+% !TeX root = ../main.tex
+\section{Introducción}
+
+El aprendizaje por refuerzo (RL) estudia cómo un agente aprende a actuar interactuando con un entorno y recibiendo recompensas~\cite{sutton2018}. Desde DQN~\cite{mnih2015}, los agentes profundos son capaces de jugar a videojuegos a partir de la imagen de la pantalla, pero suelen evaluarse en los mismos niveles en los que se han entrenado. Varios trabajos han mostrado que, en esas condiciones, el agente puede limitarse a memorizar secuencias de acciones en lugar de aprender una política que funcione en situaciones nuevas~\cite{zhang2018overfitting,cobbe2019quantifying}. Para medir este problema, Procgen~\cite{cobbe2020procgen} propone 16 juegos cuyos niveles se generan proceduralmente a partir de una semilla: se entrena con un número limitado de niveles y se evalúa en niveles que el agente no ha visto nunca.
+
+En este trabajo me centro en el juego \emph{Maze} de Procgen, en el que un ratón debe llegar a un queso dentro de un laberinto distinto en cada nivel. Elegí este juego porque une varios bloques de la asignatura: resolver un laberinto conocido es un problema de búsqueda (Tema~2), pero aquí el agente no conoce el mapa y debe aprender a moverse a partir de la recompensa, lo que lo convierte en un proceso de decisión de Markov (Tema~6). Además, la observación es una imagen de $64\times64$ píxeles, por lo que una tabla Q no es viable y hay que recurrir a redes neuronales que aproximen la función de valor o la política (Tema~7).
+
+El objetivo del trabajo es implementar desde cero dos métodos de RL profundo vistos en clase, DQN~\cite{mnih2015} y PPO~\cite{schulman2017ppo}, y estudiar con ellos tres preguntas:
+\begin{itemize}
+	\item \textbf{P1.} ¿Puede un agente propio aprender a resolver laberintos a partir de una imagen?
+	\item \textbf{P2.} ¿Qué método funciona mejor en este entorno, DQN o PPO?
+	\item \textbf{P3.} ¿Cómo cambia la capacidad de generalizar a laberintos nuevos según el número de niveles de entrenamiento?
+\end{itemize}
+
+Los resultados muestran que ambos métodos aprenden un nivel aislado, pero solo si la red convolucional es capaz de localizar al ratón, que ocupa muy pocos píxeles: la red de DQN original~\cite{mnih2015} no lo consigue y la red IMPALA~\cite{espeholt2018impala} sí. Con varios niveles, PPO supera claramente a DQN en éxito y en tiempo de entrenamiento. En cuanto a la generalización, el agente entrenado con 200 niveles los resuelve casi todos, pero en laberintos nuevos apenas mejora a un agente aleatorio; solo al entrenar con niveles ilimitados la diferencia entre niveles vistos y nuevos prácticamente desaparece, como ya observaron Cobbe et al.~\cite{cobbe2020procgen}.
+
+El código, las configuraciones y los resultados en crudo están disponibles en \url{https://github.com/AdrianColomoMoragues/proyecto-rl-procgen}. El resto de la memoria se organiza así: la Sección~\ref{sec:entorno} formula el entorno como un MDP, la Sección~\ref{sec:metodos} describe los métodos, la Sección~\ref{sec:diseno} el diseño experimental y la Sección~\ref{sec:resultados} los resultados, que se discuten en la Sección~\ref{sec:discusion}.

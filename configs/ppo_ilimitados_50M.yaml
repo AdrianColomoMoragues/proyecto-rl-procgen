@@ -1,0 +1,36 @@
+# PPO · niveles ilimitados · CONTINUACIÓN: otros 25 M de pasos desde el modelo de ppo_ilimitados (50 M en total)
+# Igual que ppo_ilimitados.yaml salvo experiment e init_model. Adam empieza de cero (solo se guardan los pesos)
+experiment: ppo_ilimitados_50M
+
+agent:
+  type: ppo
+  params:
+    network: impala
+    gamma: 0.999                 # hiperparámetros de PPO del paper de Procgen (Cobbe et al., 2020)
+    lam: 0.95                    # λ de GAE
+    learning_rate: 0.0005        # actor y crítico
+    n_steps: 256                 # pasos por rollout en cada entorno
+    n_epochs: 3                  # K pasadas por lote
+    n_minibatches: 8             # 256 x 64 = 16 384 muestras -> minilotes de 2048
+    clip_epsilon: 0.2
+    entropy_coef: 0.01
+    normalize_advantages: false  # con true PPO colapsó en el nivel 5 (ppo_nivel5)
+    max_grad_norm: 0.5
+
+env:
+  env_name: maze
+  distribution_mode: easy
+
+train:
+  total_steps: 25000000          # 25 M MÁS (en train.csv los pasos empiezan en 0: sumar 25 M para la curva total)
+  num_envs: 64
+  levels: {start_level: 0, num_levels: 0}     # 0 = ilimitados
+  init_model: results/ppo_ilimitados/20261211-063704/models/ppo_seed{seed}.pt   # pesos de partida (25 M ya entrenados)
+
+seeds: [0]
+
+eval:
+  episodes: 100
+  policies: [sample, greedy]     # sortear con π (la de PPO) y la acción más probable
+  train_levels: {start_level: 0, num_levels: 200}   # los 200 del otro experimento (aquí casi seguro que no los ha visto): misma evaluación que ppo_200niveles
+  test_levels: {start_level: 0, num_levels: 0}     # laberintos cualesquiera

@@ -9,3 +9,13 @@ logs/
 *.pth
 *.zip
 .vscode/
+# LaTeX (archivos de compilación)
+memoria/*.aux
+memoria/*.bbl
+memoria/*.blg
+memoria/*.log
+memoria/*.out
+memoria/*.synctex.gz
+memoria/*.toc
+memoria/*.lof
+memoria/*.lot

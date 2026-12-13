@@ -1,0 +1,29 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\graphicspath{{../docs/figuras/}}
+
+\begin{document}
+	
+	\section{Prueba}
+	Esto es \textbf{negrita}, esto \emph{cursiva} y esto \texttt{num\_levels}.
+	El aleatorio llega al queso un 57~\% de las veces con $\gamma = 0{,}999$.
+	
+	\begin{equation}
+		y = r + \gamma \max_{a'} Q_{\theta^-}(s', a')
+		\label{eq:dqn}
+	\end{equation}
+	
+	Según la ecuación~\eqref{eq:dqn} y la Figura~\ref{fig:brecha}...
+	
+	\begin{figure}[h]
+		\centering
+		\includegraphics[width=0.7\linewidth]{fig4_brecha}
+		\caption{Figura de prueba.}
+		\label{fig:brecha}
+	\end{figure}
+	
+\end{document}

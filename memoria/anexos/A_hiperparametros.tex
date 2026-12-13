@@ -1,0 +1,126 @@
+% !TeX root = ../main.tex
+\section{Hiperparámetros}
+\label{sec:anexo-hiper}
+
+Cada experimento se define en un archivo YAML de la carpeta \texttt{configs/}
+del repositorio. Las tablas recogen sus valores; los identificadores (A1, D1,
+P1\dots) son los que se usan en el resto de la memoria. En todos los casos el
+entorno es Procgen Maze en modo \texttt{easy} con las cuatro acciones de la
+Sección~\ref{sec:entorno}, y la evaluación se hace con niveles de entrenamiento
+y con niveles ilimitados (laberintos nuevos).
+
+\subsection{Agente aleatorio}
+
+\textbf{A1} (\texttt{random.yaml}): 5 semillas (0--4) y 100 episodios por
+semilla, tanto en los niveles 0--199 como en niveles ilimitados.
+
+\subsection{DQN}
+
+Valores comunes a todos los experimentos de DQN: $\gamma = 0{,}99$, tasa de
+aprendizaje de Adam $10^{-4}$, $\varepsilon$ inicial $1$ con decaimiento
+exponencial, red objetivo copiada cada $C = 1000$ pasos, error de Huber y
+recorte de gradientes a 100. La Tabla~\ref{tab:hiper-dqn} recoge lo que cambia
+entre experimentos.
+
+\begin{table}[h]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \caption{Hiperparámetros de los experimentos de DQN. $B$: tamaño del
+  minilote; frec.: pasos de entorno entre actualizaciones; $N$: capacidad de la
+  memoria; inicio: pasos al azar antes de la primera actualización;
+  $\varepsilon_\text{fin}$ y $\tau_\varepsilon$: valor final de $\varepsilon$ y
+  pasos de su decaimiento; $n$: pasos del retorno.}
+  \label{tab:hiper-dqn}
+  \begin{tabular}{@{}lllrrrrrrrcc@{}}
+    \toprule
+    Id & Red & Niveles & Pasos & $B$ & frec. & $N$ & inicio
+       & $\varepsilon_\text{fin}$ & $\tau_\varepsilon$ & Double & $n$ \\
+    \midrule
+    D1 & Nature & solo el 5 & 200\,k & 32  & 1 & 50\,k  & 1\,k & 0,05 & 50\,k  & no & 1 \\
+    D2 & IMPALA & solo el 5 & 200\,k & 128 & 4 & 50\,k  & 1\,k & 0,05 & 50\,k  & no & 1 \\
+    D3 & IMPALA & 0--199   & 1\,M   & 128 & 4 & 100\,k & 5\,k & 0,05 & 200\,k & no & 1 \\
+    D4 & IMPALA & 0--9     & 400\,k & 128 & 4 & 100\,k & 5\,k & 0,05 & 100\,k & no & 1 \\
+    D5 & IMPALA & 0--9     & 400\,k & 128 & 4 & 100\,k & 5\,k & 0,05 & 100\,k & sí & 3 \\
+    D6 & IMPALA & 0--9     & 1,2\,M & 128 & 4 & 100\,k & 5\,k & 0,05 & 100\,k & sí & 3 \\
+    D7 & IMPALA & 0--9     & 1,2\,M & 128 & 4 & 200\,k & 5\,k & 0,10 & 300\,k & sí & 5 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\noindent Archivos de \texttt{configs/} (todos con una semilla, la 0):
+
+\smallskip
+{\footnotesize
+\begin{tabular}{@{}l@{\hspace{0.6em}}l@{\hspace{2em}}l@{\hspace{0.6em}}l@{}}
+  D1 & \texttt{dqn\_maze.yaml}             & D5 & \texttt{ddqn3\_impala\_10niveles.yaml} \\
+  D2 & \texttt{dqn\_maze\_impala.yaml}      & D6 & \texttt{ddqn3\_impala\_10niveles\_1200k.yaml} \\
+  D3 & \texttt{dqn\_maze\_impala\_200.yaml} & D7 & \texttt{ddqn5\_impala\_10niveles\_explora.yaml} \\
+  D4 & \texttt{dqn\_impala\_10niveles.yaml} &    & \\
+\end{tabular}}
+
+\smallskip
+\noindent
+Evaluación: 10 episodios en D1 y D2 y 100 en el resto, con la política voraz
+($\varepsilon = 0$) y, de D4 a D7, también con $\varepsilon = 0{,}05$.
+
+\subsection{PPO}
+
+Valores comunes a todos los experimentos de PPO, tomados de Cobbe et
+al.~\cite{cobbe2020procgen}: red IMPALA para el actor y para el crítico,
+$\gamma = 0{,}999$, $\lambda = 0{,}95$, 64 entornos en paralelo, 256 pasos por
+entorno y actualización ($16\,384$ transiciones), $K = 3$ pasadas en 8 minilotes
+de $2048$, recorte $\epsilon = 0{,}2$ y recorte de la norma del gradiente a
+$0{,}5$. La Tabla~\ref{tab:hiper-ppo} recoge lo que cambia entre experimentos.
+
+\begin{table}[h]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \caption{Hiperparámetros de los experimentos de PPO. lr: tasa de aprendizaje;
+  $c_H$: coeficiente de entropía; norm.: normalización de ventajas;
+  penal.: penalización por paso durante el entrenamiento.}
+  \label{tab:hiper-ppo}
+  \begin{tabular}{@{}llrllccl@{}}
+    \toprule
+    Id & Niveles & Pasos & lr & $c_H$ & norm. & penal. & Semillas \\
+    \midrule
+    P1 & solo el 5   & 1\,M   & $5\cdot10^{-4}$ & 0,01 & sí & 0    & 0 \\
+    P2 & solo el 5   & 1\,M   & $5\cdot10^{-4}$ & 0,01 & no & 0    & 0 \\
+    P3 & 0--9        & 5\,M   & $5\cdot10^{-4}$ & 0,01 & no & 0    & 0 \\
+    P4 & 0--9        & 1,5\,M & barrido$^{*}$   & barrido$^{*}$ & no & 0 & 0 \\
+    P5 & 0--9        & 5\,M   & $10^{-3}$       & 0,01 & no & 0    & 0, 1, 2 \\
+    P6 & 0--9        & 5\,M   & $10^{-3}$       & 0,01 & no & 0,01 & 0, 1$^{\dagger}$ \\
+    P7 & 0--199      & 25\,M  & $5\cdot10^{-4}$ & 0,01 & no & 0    & 0 \\
+    P8 & ilimitados  & 25\,M  & $5\cdot10^{-4}$ & 0,01 & no & 0    & 0 \\
+    \bottomrule
+  \end{tabular}
+
+  \smallskip
+  \raggedright
+  $^{*}$ Rejilla de $5\times5$: lr $\in \{10^{-4},\ 2{,}5\cdot10^{-4},\
+  5\cdot10^{-4},\ 10^{-3},\ 2\cdot10^{-3}\}$ y
+  $c_H \in \{0,\ 0{,}001,\ 0{,}01,\ 0{,}03,\ 0{,}1\}$, 25 entrenamientos.\\
+  $^{\dagger}$ Se lanzó con las semillas 0, 1 y 2, pero la ejecución se cortó y
+  la semilla 2 no llegó a terminar.
+\end{table}
+
+\noindent Archivos de \texttt{configs/}:
+
+\smallskip
+{\footnotesize
+\begin{tabular}{@{}l@{\hspace{0.6em}}l@{\hspace{2em}}l@{\hspace{0.6em}}l@{}}
+  P1 & \texttt{ppo\_nivel5.yaml}           & P5 & \texttt{ppo\_10niveles\_mejor.yaml} \\
+  P2 & \texttt{ppo\_nivel5\_sin\_norm.yaml} & P6 & \texttt{ppo\_10niveles\_penalizacion.yaml} \\
+  P3 & \texttt{ppo\_10niveles.yaml}         & P7 & \texttt{ppo\_200niveles.yaml} \\
+  P4 & \texttt{ppo\_barrido.yaml}           & P8 & \texttt{ppo\_ilimitados.yaml} \\
+\end{tabular}}
+
+\smallskip
+\noindent
+Evaluación: 10 episodios en P1 y P2 y 100 en el resto, sorteando la acción con
+la política (\emph{sample}) y eligiendo la más probable (\emph{greedy}); en el
+barrido P4, solo sorteando y en los niveles de entrenamiento. En P8 los niveles
+``de entrenamiento'' de la evaluación son los 0--199, para compararlo con P7.
+% PENDIENTE: si se usa la continuación hasta 50 M pasos (ppo_ilimitados_50M),
+% añadir la fila P9: ilimitados, +25 M desde el modelo de P8, mismos valores.
