@@ -63,7 +63,7 @@ La Figura~\ref{fig:barrido} muestra el resultado del barrido (P4). Se observan t
 
 La Figura~\ref{fig:brecha} resume la pregunta P3 con PPO, sorteando con su política. Con 1 nivel el agente resuelve su laberinto siempre, pero solo el 30\,\% de los nuevos, por debajo del agente aleatorio (57\,\%): ha memorizado un camino. Con 10 niveles llega al $40 \pm 6$\,\% y con 200, al 64\,\%, apenas por encima del azar, aunque resuelve el 97\,\% de los niveles que ha visto. Solo al entrenar con niveles ilimitados (P8), en los que cada episodio es un laberinto distinto, la brecha desaparece: 86\,\% en laberintos nuevos y 81\,\% en los niveles 0--199, que tampoco ha visto. La brecha pasa así de 70 puntos con un nivel a 57 con 10, 33 con 200 y prácticamente cero con niveles ilimitados.
 
-La política voraz generaliza bastante peor que la muestreada: en laberintos nuevos, el agente de 200 niveles baja del 64 al 33\,\% y el de niveles ilimitados del 86 al 51\,\%, y los pocos éxitos voraces son laberintos en los que el queso está muy cerca (entre 3 y 6 pasos de media). En un laberinto desconocido la acción más probable lleva con frecuencia a un bucle, y es el azar de la política el que permite salir de él. DQN con 200 niveles (D3) ni siquiera supera al aleatorio: 29\,\% en los niveles vistos y 19\,\% en los nuevos.
+La política voraz generaliza bastante peor que la muestreada: en laberintos nuevos, el agente de 200 niveles baja del 64 al 33\,\% y el de niveles ilimitados del 86 al 51\,\%, y los pocos éxitos voraces son laberintos en los que el queso está muy cerca (entre 3 y 6 pasos de media). DQN con 200 niveles (D3) ni siquiera supera al aleatorio: 29\,\% en los niveles vistos y 19\,\% en los nuevos.
 
 \begin{figure}[t]
 	\centering
@@ -76,13 +76,8 @@ La política voraz generaliza bastante peor que la muestreada: en laberintos nue
 
 \subsection{Penalización por paso}
 
-Por último, probé a restar $0{,}01$ en cada paso durante el entrenamiento de P5 (P6, semillas 0 y 1), para comprobar si incentivar caminos cortos mejoraba el agente (Figura~\ref{fig:penalizacion}). Los caminos se acortan a la mitad, de 37 a 19 pasos al sortear, pero el agente pierde de nuevo el nivel~6 (92\,\% en los niveles vistos frente al 100\,\%) y generaliza peor: 28\,\% en laberintos nuevos frente al 44\,\% de las mismas semillas sin penalización.
+Restar $0{,}01$ en cada paso al entrenar P5 (P6, semillas 0 y 1; Figura~\ref{fig:penalizacion} del Anexo~\ref{sec:anexo-hiper}) acorta los caminos de 37 a 19 pasos, pero el agente pierde el nivel~6 (92\,\% frente a 100\,\%) y generaliza peor (28\,\% frente a 44\,\% en laberintos nuevos).
 
-\begin{figure}[t]
-	\centering
-	\includegraphics[width=0.8\linewidth]{fig5_penalizacion}
-	\caption{Efecto de la penalización de $0{,}01$ por paso (P6) frente a la misma
-		configuración sin penalización (P5), semillas 0 y 1: a)~éxito sorteando con la
-		política; b)~pasos hasta el queso en los episodios con éxito.}
-	\label{fig:penalizacion}
-\end{figure}
+\subsection{Caminos más cortos con niveles ilimitados}
+
+El agente de niveles ilimitados (P8) llega al queso en el 86\,\% de los laberintos nuevos, pero con recorridos muy desiguales: la mediana es de 10 pasos, pero uno de cada diez éxitos necesita más de 130. Con $\gamma=0{,}999$, llegar en 20 pasos vale $10\cdot0{,}999^{20}=9{,}8$ y en 100, $9{,}05$, casi lo mismo, y con $c_H=0{,}01$ la entropía final (1,20) está cerca del máximo ($\ln 4=1{,}39$): la política se parece a un paseo aleatorio. Para comprobarlo, continué P8 durante 10 millones de pasos más de dos formas: sin cambios (P9, control) y con $\gamma=0{,}99$ y $c_H=0{,}001$ (P10), con lo que llegar en 20 pasos pasa a valer 8,2 y en 100, solo 3,7. En 300 laberintos nuevos distintos de los de la Tabla~\ref{tab:resumen} (para no elegir el modelo con los mismos con los que se presenta), P10 llega en el 96\,\% sorteando (P9, 94\,\%; P8, 84\,\%) y su política voraz en el 82\,\% (57\,\% y 45\,\%). Sobre todo, los recorridos se acortan: contando cada fallo como 500 pasos, la media baja de 119 pasos (P8) a 61 (P9) y a 38 (P10), y el percentil 90 de los éxitos, de 166 a 90 y a 38 (P10 frente a P9: Wilcoxon pareada, $p<0{,}001$). Entrenar más ayuda, pero la mayor parte de la mejora viene de $\gamma$ y de la entropía; P10 es el modelo final.

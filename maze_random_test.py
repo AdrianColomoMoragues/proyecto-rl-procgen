@@ -6,28 +6,6 @@
 
     Uso:  python maze_random_test.py
 """
-
-import time
-import warnings
-
-warnings.filterwarnings('ignore')  # avisos del gym antiguo
-
-import gymnasium as gym
-
-import envs  # registra Procgen-v0
-from agents.random_agent import RandomAgent
-from utils.config import load_config
-from utils.evaluation import summarize, summarize_seeds
-from utils.results import CSVLogger, make_run_dir, save_config, save_json
-
-"""
-    Baseline aleatorio en Procgen Maze.
-    Juega con el agente aleatorio en los niveles de entrenamiento (200) y en niveles
-    nuevos (ilimitados), con varias semillas, y guarda los resultados en
-    results/<experimento>/<fecha-hora>/ (config.json, episodes.csv, summary.json).
-
-    Uso:  python maze_random_test.py
-"""
 import time
 import warnings
 

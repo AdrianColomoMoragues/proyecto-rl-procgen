@@ -9,6 +9,53 @@ entorno es Procgen Maze en modo \texttt{easy} con las cuatro acciones de la
 Sección~\ref{sec:entorno}, y la evaluación se hace con niveles de entrenamiento
 y con niveles ilimitados (laberintos nuevos).
 
+\subsection{Presupuesto de cómputo}
+
+\begin{table}[H]
+  \centering
+  \caption{Presupuesto de cómputo: pasos de entorno (sumando todas las semillas
+  y, en P4, las 25 combinaciones del barrido) y tiempo total de entrenamiento y
+  evaluación. P9 y P10 continúan desde el modelo de P8.}
+  \label{tab:presupuesto}
+  \begin{tabular}{@{}llrr@{\hspace{2.5em}}llrr@{}}
+    \toprule
+    Id & Niveles & Pasos & Horas & Id & Niveles & Pasos & Horas \\
+    \midrule
+    D1 & 5     & 0,2\,M & 0,5  & P1 & 5          & 1\,M    & 0,2  \\
+    D2 & 5     & 0,2\,M & 0,3  & P2 & 5          & 1\,M    & 0,2  \\
+    D3 & 0--199 & 1\,M  & 2,5  & P3 & 0--9       & 5\,M    & 0,9  \\
+    D4 & 0--9  & 0,4\,M & 1,6  & P4 & 0--9       & 37,5\,M & 13,8 \\
+    D5 & 0--9  & 0,4\,M & 1,2  & P5 & 0--9       & 15\,M   & 2,7  \\
+    D6 & 0--9  & 1,2\,M & 3,5  & P6 & 0--9       & 10\,M   & 2,1  \\
+    D7 & 0--9  & 1,2\,M & 11,4 & P7 & 0--199     & 25\,M   & 4,6  \\
+       &       &        &      & P8 & ilimitados & 25\,M   & 13,7 \\
+       &       &        &      & P9 & ilimitados & 10\,M   & 1,8  \\
+       &       &        &      & P10 & ilimitados & 10\,M  & 2,2  \\
+    \midrule
+    \multicolumn{2}{@{}l}{Total DQN} & 4,6\,M & 21,0
+      & \multicolumn{2}{l}{Total PPO} & 139,5\,M & 42,2 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Redes convolucionales}
+
+\begin{table}[H]
+  \centering
+  \caption{Redes convolucionales utilizadas.}
+  \label{tab:redes}
+  \begin{tabular}{@{}p{2.7cm}p{5.8cm}p{6cm}@{}}
+    \toprule
+     & Red de DQN (Nature)~\cite{mnih2015} & Red IMPALA~\cite{espeholt2018impala} \\
+    \midrule
+    Convoluciones & $32$ filtros $8{\times}8$, paso 4\newline $64$ filtros $4{\times}4$, paso 2\newline $64$ filtros $3{\times}3$, paso 1
+                  & 3 bloques de 16, 32 y 32 canales;\newline cada uno: conv.\ $3{\times}3$, \emph{max-pooling}\newline y 2 bloques residuales \\
+    Capa densa    & 512 & 256 \\
+    Parámetros    & 602\,788 & 623\,172 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
 \subsection{Agente aleatorio}
 
 \textbf{A1} (\texttt{random.yaml}): 5 semillas (0--4) y 100 episodios por
@@ -22,7 +69,7 @@ exponencial, red objetivo copiada cada $C = 1000$ pasos, error de Huber y
 recorte de gradientes a 100. La Tabla~\ref{tab:hiper-dqn} recoge lo que cambia
 entre experimentos.
 
-\begin{table}[h]
+\begin{table}[H]
   \centering
   \footnotesize
   \setlength{\tabcolsep}{4pt}
@@ -73,7 +120,7 @@ entorno y actualización ($16\,384$ transiciones), $K = 3$ pasadas en 8 minilote
 de $2048$, recorte $\epsilon = 0{,}2$ y recorte de la norma del gradiente a
 $0{,}5$. La Tabla~\ref{tab:hiper-ppo} recoge lo que cambia entre experimentos.
 
-\begin{table}[h]
+\begin{table}[H]
   \centering
   \footnotesize
   \setlength{\tabcolsep}{4pt}
@@ -93,6 +140,8 @@ $0{,}5$. La Tabla~\ref{tab:hiper-ppo} recoge lo que cambia entre experimentos.
     P6 & 0--9        & 5\,M   & $10^{-3}$       & 0,01 & no & 0,01 & 0, 1$^{\dagger}$ \\
     P7 & 0--199      & 25\,M  & $5\cdot10^{-4}$ & 0,01 & no & 0    & 0 \\
     P8 & ilimitados  & 25\,M  & $5\cdot10^{-4}$ & 0,01 & no & 0    & 0 \\
+    P9 & ilimitados  & +10\,M$^{\ddagger}$ & $5\cdot10^{-4}$ & 0,01 & no & 0 & 0 \\
+    P10 & ilimitados & +10\,M$^{\ddagger}$ & $5\cdot10^{-4}$ & 0,001 & no & 0 & 0 \\
     \bottomrule
   \end{tabular}
 
@@ -102,7 +151,9 @@ $0{,}5$. La Tabla~\ref{tab:hiper-ppo} recoge lo que cambia entre experimentos.
   5\cdot10^{-4},\ 10^{-3},\ 2\cdot10^{-3}\}$ y
   $c_H \in \{0,\ 0{,}001,\ 0{,}01,\ 0{,}03,\ 0{,}1\}$, 25 entrenamientos.\\
   $^{\dagger}$ Se lanzó con las semillas 0, 1 y 2, pero la ejecución se cortó y
-  la semilla 2 no llegó a terminar.
+  la semilla 2 no llegó a terminar.\\
+  $^{\ddagger}$ Continúan desde el modelo final de P8 (Adam desde cero); en P10,
+  además, $\gamma = 0{,}99$.
 \end{table}
 
 \noindent Archivos de \texttt{configs/}:
@@ -114,13 +165,24 @@ $0{,}5$. La Tabla~\ref{tab:hiper-ppo} recoge lo que cambia entre experimentos.
   P2 & \texttt{ppo\_nivel5\_sin\_norm.yaml} & P6 & \texttt{ppo\_10niveles\_penalizacion.yaml} \\
   P3 & \texttt{ppo\_10niveles.yaml}         & P7 & \texttt{ppo\_200niveles.yaml} \\
   P4 & \texttt{ppo\_barrido.yaml}           & P8 & \texttt{ppo\_ilimitados.yaml} \\
+  P9 & \texttt{ppo\_ilimitados\_control.yaml} & P10 & \texttt{ppo\_ilimitados\_ajuste.yaml} \\
 \end{tabular}}
 
 \smallskip
 \noindent
 Evaluación: 10 episodios en P1 y P2 y 100 en el resto, sorteando la acción con
 la política (\emph{sample}) y eligiendo la más probable (\emph{greedy}); en el
-barrido P4, solo sorteando y en los niveles de entrenamiento. En P8 los niveles
-``de entrenamiento'' de la evaluación son los 0--199, para compararlo con P7.
-% PENDIENTE: si se usa la continuación hasta 50 M pasos (ppo_ilimitados_50M),
-% añadir la fila P9: ilimitados, +25 M desde el modelo de P8, mismos valores.
+barrido P4, solo sorteando y en los niveles de entrenamiento. En P8--P10 los niveles
+``de entrenamiento'' de la evaluación son los 0--199, para compararlo con P7;
+P8--P10 se evaluaron además en 300 laberintos nuevos adicionales, los mismos para
+los tres.
+\subsection{Penalización por paso}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.8\linewidth]{fig5_penalizacion}
+	\caption{Efecto de la penalización de $0{,}01$ por paso (P6) frente a la misma
+		configuración sin penalización (P5), semillas 0 y 1: a)~éxito sorteando con la
+		política; b)~pasos hasta el queso en los episodios con éxito.}
+	\label{fig:penalizacion}
+\end{figure}

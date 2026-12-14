@@ -54,23 +54,9 @@ los problemas observados en Maze:
 
 Las dos redes reciben la imagen $3\times64\times64$, la dividen entre 255 y
 terminan en una capa lineal con una salida por acción
-(Tabla~\ref{tab:redes}).
+(Tabla~\ref{tab:redes} del Anexo~\ref{sec:anexo-hiper}).
 
-\begin{table}[t]
-  \centering
-  \caption{Redes convolucionales utilizadas.}
-  \label{tab:redes}
-  \begin{tabular}{@{}p{2.7cm}p{5.8cm}p{6cm}@{}}
-    \toprule
-     & Red de DQN (Nature)~\cite{mnih2015} & Red IMPALA~\cite{espeholt2018impala} \\
-    \midrule
-    Convoluciones & $32$ filtros $8{\times}8$, paso 4\newline $64$ filtros $4{\times}4$, paso 2\newline $64$ filtros $3{\times}3$, paso 1
-                  & 3 bloques de 16, 32 y 32 canales;\newline cada uno: conv.\ $3{\times}3$, \emph{max-pooling}\newline y 2 bloques residuales \\
-    Capa densa    & 512 & 256 \\
-    Parámetros    & 602\,788 & 623\,172 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+
 
 Con la red original, DQN no aprende ni un solo nivel: la red devuelve casi los
 mismos valores en todos los estados. El motivo es que el ratón ocupa muy pocos
@@ -129,19 +115,10 @@ resuelve todos los episodios en el mismo número de pasos las ventajas son casi
 constantes, y normalizarlas amplifica el ruido hasta que la política colapsa
 (Sección~\ref{sec:resultados}).
 
-Frente a DQN, PPO aprovecha mejor el hardware: al jugar 64 laberintos a la vez
-y actualizar con lotes grandes entrena unas 14 veces más pasos por segundo en
-mi portátil, y su política estocástica explora sin necesidad de una
-$\varepsilon$ externa.
-
 \subsection{Implementación}
 
-Todo el código es propio, en PyTorch, sin usar librerías de agentes como
-Stable-Baselines3, y sigue la estructura del código de las prácticas de la
-asignatura. El repositorio se organiza en \texttt{envs/} (el \emph{wrapper} y la
-versión en paralelo del entorno), \texttt{agents/} (memoria de repetición,
-redes, DQN y PPO), \texttt{configs/} (un archivo YAML por experimento),
-\texttt{results/} (resultados en crudo en CSV y JSON) y \texttt{tests/}
-(pruebas con \texttt{pytest}). Cada experimento se lanza con un script de
-entrenamiento y otro de evaluación (\texttt{maze\_dqn\_train.py},
-\texttt{maze\_ppo\_train.py}, etc.) a partir de su YAML.
+Todo el código es propio, en PyTorch, sin librerías de agentes como
+Stable-Baselines3, y sigue la estructura de las prácticas de la asignatura. Cada
+experimento se define en un archivo YAML y se lanza con un script de
+entrenamiento y otro de evaluación; el README del repositorio explica su
+organización y cómo reproducir cada resultado.

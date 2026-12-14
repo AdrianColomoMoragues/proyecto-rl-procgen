@@ -25,8 +25,9 @@ Siguiendo el Tema~6~\cite{tema6}, formulo el problema como un proceso de decisi�
 		completo, el ratón y el queso; el agente la recibe como un tensor
 		$3\times64\times64$ de enteros entre 0 y 255. \\
 		Acciones $\mathcal{A}$ & Cuatro movimientos: 0~$\uparrow$, 1~$\rightarrow$,
-		2~$\downarrow$, 3~$\leftarrow$ (de las 15 combinaciones de botones
-		de Procgen). \\
+		2~$\downarrow$, 3~$\leftarrow$, en el orden de \emph{CliffWalking}
+		(Tema~6). Las otras 11 acciones de Procgen son diagonales, la acción nula
+		o botones sin efecto en Maze. \\
 		Transición $T$ & Determinista dentro de un nivel: el ratón se desplaza en
 		la dirección elegida salvo que haya una pared. \\
 		Recompensa $R$ & $+10$ al llegar al queso y $0$ en cualquier otro paso. \\
@@ -42,8 +43,6 @@ Siguiendo el Tema~6~\cite{tema6}, formulo el problema como un proceso de decisi�
 
 \paragraph{Propiedad de Markov.} La imagen muestra el laberinto entero y la posición del ratón, y el juego no tiene velocidades ni elementos ocultos, por lo que la observación contiene toda la información necesaria para decidir: el problema es un MDP y no un MDP parcialmente observable.
 
-\paragraph{Acciones.} De las 15 acciones de Procgen, la mayoría no tienen efecto en Maze (botones de otros juegos) o son diagonales o la acción nula. Quedarme con los cuatro movimientos, en el mismo orden que \emph{CliffWalking} en el Tema~6, reduce el espacio que el agente tiene que explorar sin limitar lo que puede hacer.
-
 \paragraph{Recompensa dispersa.} El agente solo recibe recompensa al final, si llega al queso en el paso $T$. El retorno del episodio es entonces 
 \begin{equation}
 	G_0 = \sum_{t=0}^{T-1} \gamma^{t} r_{t+1} = 10\,\gamma^{T-1},
@@ -51,7 +50,12 @@ Siguiendo el Tema~6~\cite{tema6}, formulo el problema como un proceso de decisi�
 \end{equation}
 que es mayor cuanto antes llegue el ratón: maximizar el retorno equivale a encontrar el camino más corto. A cambio, mientras el agente no encuentra el queso por azar no recibe ninguna señal, lo que hace que la exploración sea la parte difícil del problema.
 
-\paragraph{Terminación y truncamiento.} Distinguir los dos finales de episodio es importante para el aprendizaje: al llegar al queso el episodio termina de verdad y el valor del estado siguiente es cero, mientras que al cumplirse los 500 pasos el episodio se corta por tiempo y el ratón seguía teniendo un valor futuro, por lo que el objetivo de aprendizaje debe seguir estimándolo.
+\paragraph{Terminación y truncamiento.} Al llegar al queso el episodio termina de
+verdad y el valor del estado siguiente es cero; al cumplirse los 500 pasos solo
+se corta por tiempo. DQN distingue los dos casos y, al truncar, sigue estimando
+el valor futuro. PPO, por simplicidad y como es habitual en sus
+implementaciones, trata los dos como final de episodio: como el agente no ve
+cuántos pasos lleva, esto infravalora un poco los estados cercanos al límite.
 
 \subsection{Protocolo de entrenamiento y evaluación}
 \label{sec:protocolo}
@@ -60,22 +64,11 @@ Procgen permite elegir qué niveles usa el entorno con dos parámetros, \texttt{
 
 \subsection{Adaptación a Gymnasium}
 
-La última versión de Procgen (0.10.7) solo funciona con Python~3.10 y con la API
-antigua de Gym. Por eso implementé un \emph{wrapper} propio, \texttt{ProcgenEnv}
-(\texttt{envs/procgen\_wrapper.py}), que ofrece la interfaz de
-Gymnasium~\cite{towers2024gymnasium} vista en clase y se encarga de:
-\begin{itemize}
-	\item devolver en \texttt{step} los cinco valores de Gymnasium, separando
-	\emph{terminated} y \emph{truncated};
-	\item traducir las cuatro acciones a los códigos de Procgen
-	($\uparrow{=}5$, $\rightarrow{=}7$, $\downarrow{=}3$, $\leftarrow{=}1$);
-	\item entregar la imagen con los canales primero ($3\times64\times64$), que es
-	el formato que espera PyTorch;
-	\item crear el juego directamente con \texttt{ProcgenGym3Env}, porque la
-	conversión automática de \texttt{gym3} ignora los reinicios a mitad de
-	episodio.
-\end{itemize}
-El entorno está registrado como \texttt{Procgen-v0}, pasa la comprobación
-\texttt{check\_env} de Gymnasium y tiene sus propios tests. Para PPO uso además
-una versión que ejecuta varios juegos en paralelo
-(Sección~\ref{sec:metodos}).
+Procgen~0.10.7 solo funciona con Python~3.10 y con la API antigua de Gym, así
+que implementé un \emph{wrapper} propio (\texttt{envs/procgen\_wrapper.py}) con
+la interfaz de Gymnasium~\cite{towers2024gymnasium} vista en clase: separa
+\emph{terminated} y \emph{truncated}, traduce las cuatro acciones a los códigos
+de Procgen y entrega la imagen con los canales primero ($3\times64\times64$),
+como espera PyTorch. Está registrado como \texttt{Procgen-v0}, pasa
+\texttt{check\_env} y tiene sus propios tests; para PPO hay además una versión
+que juega varios laberintos en paralelo.

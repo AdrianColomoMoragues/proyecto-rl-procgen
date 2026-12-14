@@ -10,28 +10,22 @@ el agente aleatorio no resuelve nunca, DQN no llega a ver la recompensa y no
 tiene nada de lo que aprender. PPO, en cambio, juega 64 laberintos a la vez con
 una política estocástica cuya entropía se mantiene gracias al término $c_H$, lo
 que le da muchas más experiencias distintas por actualización. Además, DQN
-mostró \emph{olvido}: comparando D5 (400\,000 pasos) con D6 (1,2 millones),
-entrenar más le hace ganar los niveles 5, 8 y 9 pero perder el 1 y el 4. PPO
-también tuvo caídas puntuales, como la de la semilla 2 de P5, pero menos
-frecuentes.
+mostró \emph{olvido}: con más pasos (D6 frente a D5) gana los niveles 5, 8 y 9
+pero pierde el 1 y el 4.
 
-\paragraph{Por qué la política voraz se queda en bucles.} Cuando el agente no
-sabe bien qué hacer en un estado, dos acciones pueden tener valores o
-probabilidades muy parecidos. La política voraz elige siempre la misma, y si
-esa acción lleva a una casilla desde la que la mejor opción es volver, el ratón
-queda atrapado hasta agotar los 500 pasos. Un poco de azar, sea el
-$\varepsilon=0{,}05$ de DQN o el muestreo de PPO, rompe el bucle. Esto explica
-por qué en laberintos nuevos, donde el agente está menos seguro, la política
-muestreada es mucho mejor que la voraz.
+\paragraph{Por qué la política voraz se queda en bucles.} Si el agente duda
+entre dos acciones, la política voraz elige siempre la misma, y si lleva a una
+casilla desde la que lo mejor es volver, el ratón queda atrapado hasta agotar los
+500 pasos. Un poco de azar ($\varepsilon=0{,}05$ en DQN o el muestreo de PPO)
+rompe el bucle; por eso, en laberintos nuevos, la política muestreada es mucho
+mejor que la voraz.
 
 \paragraph{Los detalles de implementación importan.} El colapso de PPO en un solo
-nivel se debió a un detalle aparentemente inocente: normalizar las ventajas en
-cada minilote. Cuando el agente ya resuelve el nivel siempre en el mismo número
-de pasos, las ventajas son casi iguales y la normalización convierte pequeñas
-diferencias de ruido en señales de tamaño uno, que empujan la política en
-direcciones arbitrarias. Es un ejemplo de algo que ya se ha señalado en la
-literatura: el rendimiento de PPO depende mucho de decisiones de
-implementación que no aparecen en su formulación~\cite{engstrom2020implementation}.
+nivel se debió a normalizar las ventajas en cada minilote: cuando el agente ya
+resuelve el nivel siempre igual, las ventajas son casi iguales y la
+normalización convierte el ruido en señales de tamaño uno. Como señala la
+literatura, el rendimiento de PPO depende mucho de detalles que no aparecen en
+su formulación~\cite{engstrom2020implementation}.
 
 \paragraph{Memorizar frente a generalizar.} Con pocos niveles, la forma más fácil
 de maximizar la recompensa es memorizar la secuencia de movimientos de cada
@@ -39,10 +33,8 @@ laberinto, y eso es lo que hace la red: con un nivel generaliza peor que el
 azar. Con 200 niveles la memorización sigue siendo posible y la brecha se reduce
 pero no desaparece. Solo con niveles ilimitados, donde no hay nada que
 memorizar, el agente aprende una estrategia general de búsqueda, de acuerdo con
-lo observado por Cobbe et al.~\cite{cobbe2020procgen}. Aun así, esa estrategia no
-es perfecta: da muchas vueltas antes de llegar y depende del azar para salir de
-callejones, y su curva de entrenamiento seguía subiendo al final, así que con
-más pasos probablemente mejoraría.
+lo observado por Cobbe et al.~\cite{cobbe2020procgen}. Aun así, P8 daba muchas
+vueltas antes de llegar, algo que P10 corrige en buena parte.
 
 \paragraph{La penalización por paso.} Según la ecuación~\eqref{eq:retorno}, con
 $\gamma<1$ el retorno ya es mayor cuanto antes se llega al queso, así que la
@@ -50,23 +42,18 @@ penalización no cambia cuál es el mejor camino. Lo que cambia es la dinámica 
 aprendizaje: los episodios largos de exploración pasan a dar retornos
 negativos, el agente aprende a evitarlos y deja de explorar los niveles
 difíciles. Por eso los caminos se acortan pero se pierde el nivel~6 y la
-generalización.
+generalización. Con niveles ilimitados, en cambio, premiar más la rapidez
+(bajando $\gamma$) y reducir la entropía acorta los caminos sin perder éxito
+(P10), probablemente porque la variedad la aportan los propios laberintos.
 
-\paragraph{Limitaciones.}
-\begin{itemize}
-	\item \textbf{Pocas semillas.} La mayoría de experimentos usan una sola
-	semilla, y la semilla 2 de P5 muestra que una ejecución puede salir
-	bastante peor que otra con la misma configuración. Además, con 100
-	episodios de evaluación el porcentaje de éxito tiene un error del orden
-	de $\pm 5$ puntos, así que las diferencias pequeñas no son
-	concluyentes.
-	\item \textbf{Comparación DQN--PPO desigual.} PPO recibió muchos más pasos de
-	entorno y un barrido de hiperparámetros; DQN no se ajustó con el mismo
-	cuidado porque cada prueba tardaba horas. La comparación es justa en
-	tiempo de cálculo, pero no en pasos ni en esfuerzo de ajuste.
-	\item \textbf{Un solo juego y una sola dificultad.} Todos los resultados son de
-	Maze en modo \texttt{easy}; no he comprobado si las conclusiones se
-	mantienen en otros juegos de Procgen o en el modo \texttt{hard}.
-	\item \textbf{Hardware variable.} Los tiempos dependen del estado del portátil
-	(Sección~\ref{sec:diseno}), así que solo sirven como orientación.
-\end{itemize}
+\paragraph{Limitaciones.} La mayoría de experimentos usan una sola semilla, y la
+semilla~2 de P5 muestra que una ejecución puede salir bastante peor que otra con
+la misma configuración. Además, con 100 episodios de evaluación el éxito tiene un
+error del orden de $\pm5$ puntos (y de $\pm15$ con los 10 episodios de un solo
+nivel), así que las diferencias pequeñas no son concluyentes. La comparación
+DQN--PPO es justa en tiempo de cálculo, pero no en pasos de entorno ni en
+esfuerzo de ajuste: PPO recibió muchos más pasos y un barrido de
+hiperparámetros. En P10 cambian a la vez $\gamma$ y $c_H$, así que no se
+puede separar el efecto de cada uno. Por último, todos los resultados son de Maze en modo
+\texttt{easy}, y los tiempos dependen del estado del portátil, así que solo
+sirven como orientación.

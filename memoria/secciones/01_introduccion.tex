@@ -12,6 +12,11 @@ El objetivo del trabajo es implementar desde cero dos métodos de RL profundo vi
 	\item \textbf{P3.} ¿Cómo cambia la capacidad de generalizar a laberintos nuevos según el número de niveles de entrenamiento?
 \end{itemize}
 
-Los resultados muestran que ambos métodos aprenden un nivel aislado, pero solo si la red convolucional es capaz de localizar al ratón, que ocupa muy pocos píxeles: la red de DQN original~\cite{mnih2015} no lo consigue y la red IMPALA~\cite{espeholt2018impala} sí. Con varios niveles, PPO supera claramente a DQN en éxito y en tiempo de entrenamiento. En cuanto a la generalización, el agente entrenado con 200 niveles los resuelve casi todos, pero en laberintos nuevos apenas mejora a un agente aleatorio; solo al entrenar con niveles ilimitados la diferencia entre niveles vistos y nuevos prácticamente desaparece, como ya observaron Cobbe et al.~\cite{cobbe2020procgen}.
+Los resultados muestran que los dos métodos aprenden un nivel aislado solo si la
+red convolucional localiza al ratón, lo que consigue la red
+IMPALA~\cite{espeholt2018impala} y no la de DQN original~\cite{mnih2015}; que con
+varios niveles PPO supera claramente a DQN, y que solo al entrenar con niveles
+ilimitados desaparece la diferencia entre niveles vistos y nuevos, como ya
+observaron Cobbe et al.~\cite{cobbe2020procgen}.
 
-El código, las configuraciones y los resultados en crudo están disponibles en \url{https://github.com/AdrianColomoMoragues/proyecto-rl-procgen}. El resto de la memoria se organiza así: la Sección~\ref{sec:entorno} formula el entorno como un MDP, la Sección~\ref{sec:metodos} describe los métodos, la Sección~\ref{sec:diseno} el diseño experimental y la Sección~\ref{sec:resultados} los resultados, que se discuten en la Sección~\ref{sec:discusion}.
+El código, las configuraciones y los resultados en crudo están disponibles en \url{https://github.com/AdrianColomoMoragues/proyecto-rl-procgen}.

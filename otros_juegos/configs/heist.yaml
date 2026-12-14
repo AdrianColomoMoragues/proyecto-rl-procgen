@@ -1,0 +1,36 @@
+# PPO en Heist (laberinto con llaves y puertas hasta la gema) · 200 niveles · 25 M pasos (protocolo easy del paper de Procgen)
+# Fuera del código principal: misma configuración de PPO que el laberinto (P7) con las 15 acciones.
+experiment: otros_juegos/heist           # resultados en results/otros_juegos/heist/<fecha-hora>/
+
+agent:
+  type: ppo
+  params:
+    network: impala
+    gamma: 0.999
+    lam: 0.95
+    learning_rate: 0.0005
+    n_steps: 256
+    n_epochs: 3
+    n_minibatches: 8
+    clip_epsilon: 0.2
+    entropy_coef: 0.01
+    normalize_advantages: false
+    max_grad_norm: 0.5
+
+env:
+  env_name: heist
+  distribution_mode: easy
+  action_set: full               # las 15 acciones de Procgen (moverse)
+
+train:
+  total_steps: 25000000          # ~4,5 h a ~1 500 pasos/s
+  num_envs: 64
+  levels: {start_level: 0, num_levels: 200}
+
+seeds: [0]
+
+eval:
+  episodes: 100
+  policies: [sample, greedy]
+  train_levels: {start_level: 0, num_levels: 200}
+  test_levels: {start_level: 0, num_levels: 0}

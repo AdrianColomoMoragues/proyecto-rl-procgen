@@ -2,10 +2,8 @@
 \section{Conclusiones}
 \label{sec:conclusiones}
 
-En este trabajo he implementado desde cero DQN y PPO y los he aplicado a Procgen
-Maze para estudiar si un agente puede aprender a resolver laberintos a partir de
-la imagen y si es capaz de generalizar a laberintos que no ha visto. Las
-respuestas a las tres preguntas de la introducción son las siguientes:
+He implementado desde cero DQN y PPO y los he aplicado a Procgen Maze. Las
+respuestas a las tres preguntas de la introducción son:
 
 \begin{itemize}
 	\item \textbf{P1.} Sí: los dos métodos aprenden a resolver un laberinto
@@ -20,16 +18,15 @@ respuestas a las tres preguntas de la introducción son las siguientes:
 	\item \textbf{P3.} La generalización depende sobre todo de la variedad de los
 	datos de entrenamiento. Con 1, 10 o 200 niveles el agente memoriza y en
 	laberintos nuevos queda por debajo o cerca del azar; solo con niveles
-	ilimitados la brecha desaparece y llega al 86\,\% en laberintos nuevos.
+	ilimitados la brecha desaparece y llega al 86\,\% en laberintos nuevos;
+	continuando el entrenamiento con $\gamma=0{,}99$ y menos entropía, al
+	96\,\% con recorridos unas tres veces más cortos.
 \end{itemize}
 
 Además, el trabajo me ha enseñado que detalles que parecen menores, como
-normalizar las ventajas o añadir una penalización por paso, pueden cambiar por
-completo el resultado, y que es necesario comprobarlos con experimentos en lugar
-de darlos por buenos.
+normalizar las ventajas o el valor de $\gamma$, pueden cambiar por completo el
+resultado, y que hay que comprobarlos con experimentos.
 
-Como trabajo futuro quedan varias líneas: entrenar el agente de niveles
-ilimitados durante más pasos, ya que su curva no había convergido; añadir a DQN
-una memoria de repetición con prioridad~\cite{hessel2018rainbow} para mejorar su
-exploración; probar técnicas de aumentación de datos sobre las imágenes, y
-comprobar si las conclusiones se mantienen en otros juegos de Procgen.
+Como trabajo futuro quedan separar el efecto de $\gamma$ y de la entropía con
+varias semillas, añadir a DQN una memoria con prioridad~\cite{hessel2018rainbow}
+y comprobar si las conclusiones se mantienen en otros juegos de Procgen.

@@ -19,10 +19,12 @@ Implementación propia (PyTorch, sin Stable-Baselines3) de **DQN** (con Double D
 | PPO, lr 1e-3 (3 semillas) | 10 | 97 ± 5 % | 40 ± 6 % |
 | PPO, 25 M pasos | 200 | 97 % | 64 % |
 | PPO, 25 M pasos | ilimitados | 81 % (niveles 0–199, no vistos) | 86 % |
+| **PPO, 25 M + 10 M con γ = 0,99 y menos entropía (modelo final)** | ilimitados | **93 %** (niveles 0–199, no vistos) | **96 %** |
 
 - La red de DQN de Atari no localiza al ratón y no aprende ni un nivel; con la red **IMPALA** aprenden los dos métodos.
 - **PPO supera a DQN**: con 10 niveles resuelve 9 o 10 de ellos en menos de 1 h, mientras que DQN resuelve como mucho 8 y tarda varias horas.
 - La **brecha de generalización** baja de 70 puntos (1 nivel) a 57 (10), 33 (200) y prácticamente 0 (ilimitados).
+- Continuando el agente de niveles ilimitados con **γ = 0,99 y menos entropía**, los recorridos se acortan a un tercio (38 pasos de media frente a 119, contando los fallos como 500, en 300 laberintos nuevos) y la acción más probable pasa de resolver el 45 % de los laberintos al 82 %.
 
 ## Instalación
 
@@ -120,6 +122,8 @@ Identificadores como en la memoria (Anexo A). En todos: Maze en modo `easy`, eva
 | P6 | P5 + penalización por paso (semillas 0 y 1) | `ppo_10niveles_penalizacion.yaml` | `ppo_10niveles_penalizacion/20261210-211922` |
 | P7 | PPO, 200 niveles, 25 M pasos | `ppo_200niveles.yaml` | `ppo_200niveles/20261209-052440` |
 | P8 | PPO, niveles ilimitados, 25 M pasos | `ppo_ilimitados.yaml` | `ppo_ilimitados/20261211-063704` |
+| P9 | P8 + 10 M pasos sin cambios (control) | `ppo_ilimitados_control.yaml` | `ppo_ilimitados_control/20261213-112506` |
+| P10 | P8 + 10 M pasos con γ = 0,99 y entropía 0,001 (**modelo final**) | `ppo_ilimitados_ajuste.yaml` | `ppo_ilimitados_ajuste/20261213-131303` |
 
 Hardware: portátil con GPU NVIDIA RTX 5080 Laptop, Windows 11. Velocidad orientativa: DQN 30–180 pasos/s y PPO ~1 500–2 000 pasos/s.
 

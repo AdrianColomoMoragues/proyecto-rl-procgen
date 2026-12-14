@@ -36,6 +36,7 @@ RUNS = {
     'ppo_n5': R / 'ppo_nivel5_sin_norm/20261208-210017',
     'ppo_200': R / 'ppo_200niveles/20261209-052440',
     'ppo_inf': R / 'ppo_ilimitados/20261211-063704',
+    'ppo_inf_ajuste': R / 'ppo_ilimitados_ajuste/20261213-131303',
     'barrido': R / 'ppo_barrido/20261209-185644',
 }
 AZAR_NUEVOS = 0.574     # agente aleatorio en laberintos nuevos (results/random_maze, 5 semillas)
@@ -296,6 +297,7 @@ def tabla_resumen():
         ('PPO, lr $10^{-3}$ + penalización (2 semillas)', '10', summary_row('ppo_10_pen', [0, 1])),
         ('PPO, 25 M', '200', summary_row('ppo_200')),
         ('PPO, 25 M', '$\\infty^{*}$', summary_row('ppo_inf')),
+        ('PPO, 25 M + 10 M con $\\gamma=0{,}99$, $c_H=0{,}001$', '$\\infty^{*}$', summary_row('ppo_inf_ajuste')),
     ]
     tex = ['% Generado por plot_memoria.py',
            '\\begin{tabular}{llcccc}',
