@@ -104,7 +104,6 @@ class PPOAgent():
         self.n_minibatches = params.get('n_minibatches', 8)
         self.clip_epsilon = params.get('clip_epsilon', 0.2)     # ε del recorte
         self.entropy_coef = params.get('entropy_coef', 0.01)    # bonus de entropía (0 = sin él)
-        self.normalize_advantages = params.get('normalize_advantages', True)
         self.max_grad_norm = params.get('max_grad_norm', 0.5)
         self.seed = params.get('seed', None)
         self.network = params.get('network', 'impala')
@@ -156,8 +155,6 @@ class PPOAgent():
     # ------------------------------------------------------------- aprender
     def update_actor(self, states, actions, old_log_probs, advantages):
         """Un paso de gradiente del actor con el objetivo recortado de PPO."""
-        if self.normalize_advantages:
-            advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
         distribution, log_probabilities = self.policy_net(states, actions)
         policy_loss = clipped_policy_loss(log_probabilities, old_log_probs, advantages,
                                           self.clip_epsilon)

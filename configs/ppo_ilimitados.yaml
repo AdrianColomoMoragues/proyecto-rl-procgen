@@ -14,7 +14,6 @@ agent:
     n_minibatches: 8             # 256 x 64 = 16 384 muestras -> minilotes de 2048
     clip_epsilon: 0.2
     entropy_coef: 0.01
-    normalize_advantages: false  # con true PPO colapsó en el nivel 5 (ppo_nivel5)
     max_grad_norm: 0.5
 
 env:

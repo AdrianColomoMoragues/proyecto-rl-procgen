@@ -2,7 +2,7 @@
     Ver jugar al agente PPO entrenado (como maze_dqn_test.py y lunar_lander_test.py).
     Carga el modelo de una ejecución de maze_ppo_train.py y juega en una ventana.
 
-    Uso:  python maze_ppo_test.py                                   (última ejecución de ppo_nivel5)
+    Uso:  python maze_ppo_test.py                                   (última ejecución de ppo_nivel5_sin_norm)
           python maze_ppo_test.py --experimento ppo_10niveles --episodios 10
           python maze_ppo_test.py --niveles test                    (laberintos que no ha visto)
           python maze_ppo_test.py --greedy                          (la acción más probable, sin sortear)
@@ -21,14 +21,7 @@ import gymnasium as gym
 import envs  # registra Procgen-v0
 from agents.ppo_agent import PPOAgent
 from utils.evaluation import summarize
-
-
-def last_run(experiment):
-    """Carpeta más reciente de results/<experiment>/ que tenga modelo entrenado."""
-    runs = sorted(Path('results', experiment).glob('*/models/ppo_seed*.pt'))
-    if not runs:
-        raise FileNotFoundError(f'No hay modelos en results/{experiment}/')
-    return runs[-1].parents[1]
+from utils.results import last_run
 
 
 def test_ppo(run_dir, niveles='train', total_episodes=3, fps=8, seed=0, greedy=False, ventana=True):
@@ -62,7 +55,7 @@ if __name__ == '__main__':
     parser.add_argument('--fps', type=int, default=8, help='pasos por segundo en la ventana')
     parser.add_argument('--greedy', action='store_true', help='la acción más probable, sin sortear')
     parser.add_argument('--sin-ventana', action='store_true', help='sin ventana: solo números')
-    parser.add_argument('--experimento', default='ppo_nivel5', help='carpeta dentro de results/')
+    parser.add_argument('--experimento', default='ppo_nivel5_sin_norm', help='carpeta dentro de results/')
     parser.add_argument('--semilla', type=int, default=0, help='qué modelo cargar: models/ppo_seed<semilla>.pt')
     args = parser.parse_args()
     run_dir = args.run or last_run(args.experimento)

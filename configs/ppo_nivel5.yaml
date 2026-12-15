@@ -1,5 +1,5 @@
-# PPO con la red IMPALA en Procgen Maze · punto de control: aprender UN nivel (como dqn_maze_impala.yaml)
-experiment: ppo_nivel5
+# PPO con la red IMPALA en Procgen Maze · punto de control: aprender UN nivel (el 5)
+experiment: ppo_nivel5_sin_norm  # nombre de la carpeta en results/ (ahí está la ejecución de P2)
 
 agent:
   type: ppo
@@ -13,7 +13,6 @@ agent:
     n_minibatches: 8             # 256 x 64 = 16 384 muestras -> minilotes de 2048
     clip_epsilon: 0.2
     entropy_coef: 0.01
-    normalize_advantages: true
     max_grad_norm: 0.5
 
 env:

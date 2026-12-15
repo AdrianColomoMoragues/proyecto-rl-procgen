@@ -14,7 +14,6 @@ agent:
     n_minibatches: 8
     clip_epsilon: 0.2
     entropy_coef: 0.01           # lo sustituye el barrido
-    normalize_advantages: false
     max_grad_norm: 0.5
 
 sweep:                           # rejilla completa: 5 x 5 = 25 entrenamientos

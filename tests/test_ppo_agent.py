@@ -126,7 +126,6 @@ def test_misma_semilla_mismos_pesos():
 
 def test_update_actor_sube_la_accion_con_ventaja(agente):
     # Ventaja positiva para la acción 2 y negativa para la 0: la 2 debe hacerse más probable
-    agente.normalize_advantages = False
     states = torch.as_tensor(imagenes(2), device=agente.device)
     actions = torch.tensor([2, 0], device=agente.device)
     with torch.no_grad():
