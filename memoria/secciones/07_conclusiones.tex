@@ -2,31 +2,14 @@
 \section{Conclusiones}
 \label{sec:conclusiones}
 
-He implementado desde cero DQN y PPO y los he aplicado a Procgen Maze. Las
-respuestas a las tres preguntas de la introducción son:
+He implementado desde cero DQN y PPO y los he aplicado a Procgen Maze. Las respuestas a las tres preguntas de la introducción son:
 
 \begin{itemize}
-	\item \textbf{P1.} Sí: los dos métodos aprenden a resolver un laberinto
-	concreto por el camino más corto, pero solo con una red capaz de
-	localizar al ratón. La red original de DQN no lo consigue y la red
-	IMPALA sí, lo que muestra que la arquitectura convolucional es tan
-	importante como el algoritmo.
-	\item \textbf{P2.} PPO funciona mejor que DQN en este entorno: con 10 niveles
-	resuelve 9 o los 10 frente a un máximo de 8 de DQN, y lo hace en
-	menos de una hora frente a varias. La clave es una exploración más rica,
-	gracias a la política estocástica y a los 64 entornos en paralelo.
-	\item \textbf{P3.} La generalización depende sobre todo de la variedad de los
-	datos de entrenamiento. Con 1, 10 o 200 niveles el agente memoriza y en
-	laberintos nuevos queda por debajo o cerca del azar; solo con niveles
-	ilimitados la brecha desaparece y llega al 86\,\% en laberintos nuevos;
-	continuando el entrenamiento con $\gamma=0{,}99$ y menos entropía, al
-	96\,\% con recorridos unas tres veces más cortos.
+	\item \textbf{P1.} Sí: los dos métodos aprenden a resolver un laberinto concreto por el camino más corto, pero solo con una red capaz de localizar al ratón. La red original de DQN no lo consigue y la red IMPALA sí, lo que muestra que la arquitectura convolucional es tan importante como el algoritmo.
+	\item \textbf{P2.} PPO funciona mejor que DQN en este entorno: con 10 niveles resuelve 9 o los 10 frente a un máximo de 8 de DQN, y lo hace en menos de una hora frente a varias. La clave es una exploración más rica, gracias a la política estocástica y a los 64 entornos en paralelo.
+	\item \textbf{P3.} La generalización depende sobre todo de la variedad de los datos de entrenamiento. Con 1, 10 o 200 niveles el agente memoriza y en laberintos nuevos queda por debajo o cerca del azar; solo con niveles	ilimitados la brecha desaparece y llega al 86\,\% en laberintos nuevos; continuando el entrenamiento con $\gamma=0{,}99$ y menos entropía, al 96\,\% con recorridos unas tres veces más cortos.
 \end{itemize}
 
-Además, el trabajo me ha enseñado que detalles que parecen menores, como
-normalizar las ventajas o el valor de $\gamma$, pueden cambiar por completo el
-resultado, y que hay que comprobarlos con experimentos.
+Además, el trabajo me ha enseñado que detalles que parecen menores, como el valor de $\gamma$ o el coeficiente de entropía, pueden cambiar por completo el resultado, y que hay que comprobarlos con experimentos.
 
-Como trabajo futuro quedan separar el efecto de $\gamma$ y de la entropía con
-varias semillas, añadir a DQN una memoria con prioridad~\cite{hessel2018rainbow}
-y comprobar si las conclusiones se mantienen en otros juegos de Procgen.
+Como trabajo futuro quedan separar el efecto de $\gamma$ y de la entropía con varias semillas, añadir a DQN una memoria con prioridad~\cite{hessel2018rainbow} y comprobar si las conclusiones se mantienen en otros juegos de Procgen.

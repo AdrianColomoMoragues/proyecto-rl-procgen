@@ -8,76 +8,56 @@ La Tabla~\ref{tab:resumen} reúne el éxito en la evaluación de los agentes ent
 	\centering
 	\footnotesize
 	\setlength{\tabcolsep}{4pt}
-	\caption{Éxito en la evaluación (\%, 100 episodios). \emph{Voraz}: DQN con
-		$\varepsilon=0$ y PPO con la acción más probable; \emph{con azar}: DQN con
-		$\varepsilon=0{,}05$ y PPO sorteando con su política. Con varias semillas se
-		da la media $\pm$ la desviación típica. $^{*}$Con niveles ilimitados, la
-		columna de niveles de entrenamiento es la evaluación en los niveles 0--199,
-		que este agente no ha visto. Referencia: el agente aleatorio llega al queso en
-		el 57\,\% de los laberintos nuevos.}
+	\caption{Éxito en la evaluación (\%, 100 episodios). \emph{Voraz}: DQN con $\varepsilon=0$ y PPO con la acción más probable; \emph{con azar}: DQN con $\varepsilon=0{,}05$ y PPO sorteando con su política. Con varias semillas se da la media $\pm$ la desviación típica. $^{*}$Con niveles ilimitados, la columna de niveles de entrenamiento es la evaluación en los niveles 0--199, que este agente no ha visto. Referencia el agente aleatorio llega al queso en el 57\,\% de los laberintos nuevos.}
 	\label{tab:resumen}
 	\input{../docs/figuras/tabla_resumen}
 \end{table}
 
 \subsection{Un solo nivel}
 
-El primer objetivo era comprobar que los agentes pueden aprender un laberinto concreto, el nivel~5, en el que el agente aleatorio llega al queso en el 40\,\% de los episodios con 263 pasos de media. DQN con la red original (D1) no lo consigue: tras 200\,000 pasos su política voraz no llega nunca (0\,\%), porque repite siempre la misma acción contra una pared. Con la red IMPALA y el resto igual (D2), DQN aprende el nivel entre los 20\,000 y los 60\,000 pasos y termina resolviéndolo siempre en 20 pasos. PPO también lo aprende (P1), pero con la normalización de ventajas colapsa al final del entrenamiento y el modelo final no llega nunca al queso (Figura~\ref{fig:colapso}). Sin normalizar las ventajas (P2), alcanza el 100\,\% hacia los 300\,000 pasos, lo mantiene hasta el final y su política voraz también resuelve el nivel en 20 pasos, igual que DQN.
-
-\begin{figure}[t]
-	\centering
-	\includegraphics[width=0.8\linewidth]{fig2_colapso}
-	\caption{PPO en el nivel~5 con y sin normalización de ventajas (P1 y P2).
-		Al normalizar, la entropía cae a cero y la política colapsa al final.}
-	\label{fig:colapso}
-\end{figure}
+El primer objetivo era comprobar que los agentes pueden aprender un laberinto concreto, el nivel~5, en el que el agente aleatorio llega al queso en el 40\,\% de los episodios con 263 pasos de media. DQN con la red original (D1) no lo consigue: tras 200\,000 pasos su política voraz no llega nunca (0\,\%), porque repite siempre la misma acción contra una pared. Con la red IMPALA y el resto igual (D2), DQN aprende el nivel entre los 20\,000 y los 60\,000 pasos y termina resolviéndolo siempre en 20 pasos. PPO también lo aprende (P1): alcanza el 100\,\% hacia los 300\,000 pasos, lo mantiene hasta el final y su política voraz también resuelve el nivel en 20 pasos, igual que DQN.
 
 \subsection{Diez niveles: DQN frente a PPO}
 
 Con los niveles 0--9 las diferencias entre los dos métodos aparecen (Figura~\ref{fig:dqnppo}). El mejor DQN voraz (D6, Double DQN con $n=3$) resuelve 6 de los 10 niveles (67\,\%) y se estanca a partir de unos 500\,000 pasos. Con más exploración y $n=5$ (D7), el éxito durante el entrenamiento sube hasta el 80\,\%, pero su política voraz baja al 48\,\% porque en varios niveles se queda en un bucle entre dos casillas hasta agotar los 500 pasos; con un 5\,\% de azar ($\varepsilon=0{,}05$) sale de esos bucles y llega al 74\,\% (8 de 10 niveles). Ningún DQN resuelve nunca el nivel~6, en el que el agente aleatorio tampoco llega.
 
-PPO con los hiperparámetros del paper (P3) resuelve 9 de los 10 niveles (92\,\%), tanto sorteando como con la acción más probable, en 54 minutos frente a las 3,5 y 11,4 horas de D6 y D7. Con la mejor configuración del barrido (P5) y 3 semillas alcanza un $97 \pm 5$\,\% sorteando: las semillas 0 y 1 resuelven los 10 niveles, incluido por primera vez el 6, y la semilla 2 se queda en 9. La desviación de la política voraz ($79 \pm 30$\,\%) se debe a esa semilla 2, que sufrió una caída hacia los 3 millones de pasos y solo resuelve 3 niveles con la acción más probable.
+PPO con los hiperparámetros del paper (P2) resuelve 9 de los 10 niveles (92\,\%), tanto sorteando como con la acción más probable, en 54 minutos frente a las 3,5 y 11,4 horas de D6 y D7. Con la mejor configuración del barrido (P4) y 3 semillas alcanza un $97 \pm 5$\,\% sorteando: las semillas 0 y 1 resuelven los 10 niveles, incluido por primera vez el 6, y la semilla 2 se queda en 9. La desviación de la política voraz ($79 \pm 30$\,\%) se debe a esa semilla 2, que sufrió una caída hacia los 3 millones de pasos y solo resuelve 3 niveles con la acción más probable.
 
 \begin{figure}[t]
 	\centering
 	\includegraphics[width=0.85\linewidth]{fig1_dqn_vs_ppo}
-	\caption{Éxito durante el entrenamiento en los niveles 0--9 frente a los pasos
-		de entorno (escala logarítmica) para los mejores DQN (D6, D7) y PPO (P3, P5).
-		La banda de P5 es el rango entre sus 3 semillas.}
+	\caption{Éxito durante el entrenamiento en los niveles 0--9 frente a los pasos de entorno (escala logarítmica) para los mejores DQN (D6, D7) y PPO (P2, P4). La banda de P4 es el rango entre sus 3 semillas.}
 	\label{fig:dqnppo}
 \end{figure}
 
 \subsection{Barrido de hiperparámetros}
 
-La Figura~\ref{fig:barrido} muestra el resultado del barrido (P4). Se observan tres zonas. Sin bonificación de entropía ($c_H=0$) la política se vuelve determinista demasiado pronto y en varias filas se queda en un 32--45\,\%. Con mucha entropía y una tasa de aprendizaje alta ($c_H=0{,}1$, $2\cdot10^{-3}$) la política se mantiene casi uniforme y no pasa del 45\,\%. Con la tasa más baja, $10^{-4}$, el agente aprende demasiado despacio para 1,5 millones de pasos (34--54\,\% de éxito medio entrenando). El máximo, un 92\,\%, que equivale a 9 de los 10 niveles, se alcanza con cuatro combinaciones de tasa $2{,}5\cdot10^{-4}$ o $10^{-3}$ y $c_H$ de $0{,}01$ o $0{,}03$. Entre ellas, la de tasa $10^{-3}$ y $c_H=0{,}01$ es la que llega con caminos más cortos (19 pasos) y tiene uno de los mejores éxitos medios entrenando (82\,\%), por lo que es la elegida para P5. Además, más entropía da caminos más largos al sortear: con tasa $10^{-3}$, el agente llega en unos 20 pasos con $c_H \le 0{,}01$ y en 188 con $c_H=0{,}1$.
+La Figura~\ref{fig:barrido} muestra el resultado del barrido (P3). Se observan tres zonas. Sin bonificación de entropía ($c_H=0$) la política se vuelve determinista demasiado pronto y en varias filas se queda en un 32--45\,\%. Con mucha entropía y una tasa de aprendizaje alta ($c_H=0{,}1$, $2\cdot10^{-3}$) la política se mantiene casi uniforme y no pasa del 45\,\%. Con la tasa más baja, $10^{-4}$, el agente aprende demasiado despacio para 1,5 millones de pasos (34--54\,\% de éxito medio entrenando). El máximo, un 92\,\%, que equivale a 9 de los 10 niveles, se alcanza con cuatro combinaciones de tasa $2{,}5\cdot10^{-4}$ o $10^{-3}$ y $c_H$ de $0{,}01$ o $0{,}03$. Entre ellas, la de tasa $10^{-3}$ y $c_H=0{,}01$ es la que llega con caminos más cortos (19 pasos) y tiene uno de los mejores éxitos medios entrenando (82\,\%), por lo que es la elegida para P4. Además, más entropía da caminos más largos al sortear: con tasa $10^{-3}$, el agente llega en unos 20 pasos con $c_H \le 0{,}01$ y en 188 con $c_H=0{,}1$.
 
 \begin{figure}[t]
 	\centering
 	\includegraphics[width=0.75\linewidth]{fig3_barrido}
-	\caption{Barrido de PPO en los niveles 0--9 (P4, 1,5 millones de pasos por
-		combinación, semilla 0): a)~éxito en la evaluación final; b)~éxito medio a lo
-		largo del entrenamiento.}
+	\caption{Barrido de PPO en los niveles 0--9 (P3, 1,5 millones de pasos por combinación, semilla 0): a)~éxito en la evaluación final; b)~éxito medio a lo largo del entrenamiento.}
 	\label{fig:barrido}
 \end{figure}
 
 \subsection{Generalización}
 
-La Figura~\ref{fig:brecha} resume la pregunta P3 con PPO, sorteando con su política. Con 1 nivel el agente resuelve su laberinto siempre, pero solo el 30\,\% de los nuevos, por debajo del agente aleatorio (57\,\%): ha memorizado un camino. Con 10 niveles llega al $40 \pm 6$\,\% y con 200, al 64\,\%, apenas por encima del azar, aunque resuelve el 97\,\% de los niveles que ha visto. Solo al entrenar con niveles ilimitados (P8), en los que cada episodio es un laberinto distinto, la brecha desaparece: 86\,\% en laberintos nuevos y 81\,\% en los niveles 0--199, que tampoco ha visto. La brecha pasa así de 70 puntos con un nivel a 57 con 10, 33 con 200 y prácticamente cero con niveles ilimitados.
+La Figura~\ref{fig:brecha} resume la pregunta P3 con PPO, sorteando con su política. Con 1 nivel el agente resuelve su laberinto siempre, pero solo el 30\,\% de los nuevos, por debajo del agente aleatorio (57\,\%): ha memorizado un camino. Con 10 niveles llega al $40 \pm 6$\,\% y con 200, al 64\,\%, apenas por encima del azar, aunque resuelve el 97\,\% de los niveles que ha visto. Solo al entrenar con niveles ilimitados (P7), en los que cada episodio es un laberinto distinto, la brecha desaparece: 86\,\% en laberintos nuevos y 81\,\% en los niveles 0--199, que tampoco ha visto. La brecha pasa así de 70 puntos con un nivel a 57 con 10, 33 con 200 y prácticamente cero con niveles ilimitados.
 
 La política voraz generaliza bastante peor que la muestreada: en laberintos nuevos, el agente de 200 niveles baja del 64 al 33\,\% y el de niveles ilimitados del 86 al 51\,\%, y los pocos éxitos voraces son laberintos en los que el queso está muy cerca (entre 3 y 6 pasos de media). DQN con 200 niveles (D3) ni siquiera supera al aleatorio: 29\,\% en los niveles vistos y 19\,\% en los nuevos.
 
 \begin{figure}[t]
 	\centering
 	\includegraphics[width=0.5\linewidth]{fig4_brecha}
-	\caption{Éxito de PPO, sorteando con su política, en los niveles de
-		entrenamiento y en laberintos nuevos según el número de niveles de
-		entrenamiento (P2, P5, P7 y P8). La línea punteada es el agente aleatorio.}
+	\caption{Éxito de PPO, sorteando con su política, en los niveles de entrenamiento y en laberintos nuevos según el número de niveles de entrenamiento (P1, P4, P6 y P7). La línea punteada es el agente aleatorio.}
 	\label{fig:brecha}
 \end{figure}
 
 \subsection{Penalización por paso}
 
-Restar $0{,}01$ en cada paso al entrenar P5 (P6, semillas 0 y 1; Figura~\ref{fig:penalizacion} del Anexo~\ref{sec:anexo-hiper}) acorta los caminos de 37 a 19 pasos, pero el agente pierde el nivel~6 (92\,\% frente a 100\,\%) y generaliza peor (28\,\% frente a 44\,\% en laberintos nuevos).
+Restar $0{,}01$ en cada paso al entrenar P4 (P5, semillas 0 y 1; Figura~\ref{fig:penalizacion} del Anexo~\ref{sec:anexo-hiper}) acorta los caminos de 37 a 19 pasos, pero el agente pierde el nivel~6 (92\,\% frente a 100\,\%) y generaliza peor (28\,\% frente a 44\,\% en laberintos nuevos).
 
 \subsection{Caminos más cortos con niveles ilimitados}
 
-El agente de niveles ilimitados (P8) llega al queso en el 86\,\% de los laberintos nuevos, pero con recorridos muy desiguales: la mediana es de 10 pasos, pero uno de cada diez éxitos necesita más de 130. Con $\gamma=0{,}999$, llegar en 20 pasos vale $10\cdot0{,}999^{20}=9{,}8$ y en 100, $9{,}05$, casi lo mismo, y con $c_H=0{,}01$ la entropía final (1,20) está cerca del máximo ($\ln 4=1{,}39$): la política se parece a un paseo aleatorio. Para comprobarlo, continué P8 durante 10 millones de pasos más de dos formas: sin cambios (P9, control) y con $\gamma=0{,}99$ y $c_H=0{,}001$ (P10), con lo que llegar en 20 pasos pasa a valer 8,2 y en 100, solo 3,7. En 300 laberintos nuevos distintos de los de la Tabla~\ref{tab:resumen} (para no elegir el modelo con los mismos con los que se presenta), P10 llega en el 96\,\% sorteando (P9, 94\,\%; P8, 84\,\%) y su política voraz en el 82\,\% (57\,\% y 45\,\%). Sobre todo, los recorridos se acortan: contando cada fallo como 500 pasos, la media baja de 119 pasos (P8) a 61 (P9) y a 38 (P10), y el percentil 90 de los éxitos, de 166 a 90 y a 38 (P10 frente a P9: Wilcoxon pareada, $p<0{,}001$). Entrenar más ayuda, pero la mayor parte de la mejora viene de $\gamma$ y de la entropía; P10 es el modelo final.
+El agente de niveles ilimitados (P7) llega al queso en el 86\,\% de los laberintos nuevos, pero con recorridos muy desiguales: la mediana es de 10 pasos, pero uno de cada diez éxitos necesita más de 130. Con $\gamma=0{,}999$, llegar en 20 pasos vale $10\cdot0{,}999^{20}=9{,}8$ y en 100, $9{,}05$, casi lo mismo, y con $c_H=0{,}01$ la entropía final (1,20) está cerca del máximo ($\ln 4=1{,}39$): la política se parece a un paseo aleatorio. Para comprobarlo, continué P7 durante 10 millones de pasos más de dos formas: sin cambios (P8, control) y con $\gamma=0{,}99$ y $c_H=0{,}001$ (P9), con lo que llegar en 20 pasos pasa a valer 8,2 y en 100, solo 3,7. En 300 laberintos nuevos distintos de los de la Tabla~\ref{tab:resumen} (para no elegir el modelo con los mismos con los que se presenta), P9 llega en el 96\,\% sorteando (P8, 94\,\%; P7, 84\,\%) y su política voraz en el 82\,\% (57\,\% y 45\,\%). Sobre todo, los recorridos se acortan: contando cada fallo como 500 pasos, la media baja de 119 pasos (P7) a 61 (P8) y a 38 (P9), y el percentil 90 de los éxitos, de 166 a 90 y a 38 (P9 frente a P8: Wilcoxon pareada, $p<0{,}001$). Entrenar más ayuda, pero la mayor parte de la mejora viene de $\gamma$ y de la entropía; P9 es el modelo final.

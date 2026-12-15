@@ -2,76 +2,28 @@
 \section{Diseño experimental}
 \label{sec:diseno}
 
-Los experimentos se identifican como en el Anexo~\ref{sec:anexo-hiper}: A1 es el
-agente aleatorio, D1--D7 los de DQN y P1--P10 los de PPO.
+Los experimentos se identifican como en el Anexo~\ref{sec:anexo-hiper}: A1 es el agente aleatorio, D1--D7 los de DQN y P1--P9 los de PPO.
 
 \subsection{Presupuesto}
 
-Todos los entrenamientos se han hecho en mi portátil (GPU NVIDIA RTX~5080
-Laptop, Windows~11, PyTorch~2.11 con CUDA~12.8), con el límite práctico de que
-un experimento cupiera en una noche. Para los experimentos de generalización (P7
-y P8) uso los 25 millones de pasos del modo \texttt{easy} de Cobbe et
-al.~\cite{cobbe2020procgen}. En total son unos 144 millones de pasos de entorno
-y unas 63 horas de cálculo (detalle en la Tabla~\ref{tab:presupuesto} del
-Anexo~\ref{sec:anexo-hiper}). DQN entrena entre 30 y 180 pasos por segundo,
-porque juega un solo laberinto, mientras que PPO, con 64 en paralelo, supera los
-1\,500: por eso PPO recibe muchos más pasos en menos horas. Los entrenamientos
-nocturnos más largos (D7, parte de P4 y P8) tardaron más de lo previsto porque
-el portátil pasaba a modo reposo y rendía unas cinco veces menos.
+Todos los entrenamientos se han hecho en mi portátil (GPU NVIDIA RTX~5080 Laptop, Windows~11, PyTorch~2.11 con CUDA~12.8), con el límite práctico de que un experimento cupiera en una noche. Para los experimentos de generalización (P6 y P7) uso los 25 millones de pasos del modo \texttt{easy} de Cobbe et al.~\cite{cobbe2020procgen}. En total son unos 143 millones de pasos de entorno y unas 63 horas de cálculo (detalle en la Tabla~\ref{tab:presupuesto} del Anexo~\ref{sec:anexo-hiper}). DQN entrena entre 30 y 180 pasos por segundo, porque juega un solo laberinto, mientras que PPO, con 64 en paralelo, supera los 1\,500: por eso PPO recibe muchos más pasos en menos horas. Los entrenamientos nocturnos más largos (D7, parte de P3 y P7) tardaron más de lo previsto porque el portátil pasaba a modo reposo y rendía unas cinco veces menos.
 
 \subsection{Semillas}
 
-Cada semilla fija la inicialización de las redes, las decisiones aleatorias del
-agente y los niveles que se sortean. Por el presupuesto, la mayoría de
-experimentos se han hecho con una sola semilla (la 0), y he reservado varias
-para los resultados principales: 5 en el agente aleatorio (A1), 3 en la mejor
-configuración de PPO en 10 niveles (P5) y 2 en el experimento de penalización
-(P6). Cuando hay varias semillas doy la media y la desviación típica entre ellas.
+Cada semilla fija la inicialización de las redes, las decisiones aleatorias del agente y los niveles que se sortean. Por el presupuesto, la mayoría de experimentos se han hecho con una sola semilla (la 0), y he reservado varias para los resultados principales: 5 en el agente aleatorio (A1), 3 en la mejor configuración de PPO en 10 niveles (P4) y 2 en el experimento de penalización (P5). Cuando hay varias semillas doy la media y la desviación típica entre ellas.
 
 \subsection{Barrido de hiperparámetros}
 
-El barrido (P4) estudia los dos hiperparámetros de PPO que más influyen en el
-equilibrio entre aprender rápido y seguir explorando: la tasa de
-aprendizaje y el coeficiente de entropía $c_H$, con cinco valores cada uno
-(Anexo~\ref{sec:anexo-hiper}). La rejilla completa son 25
-entrenamientos en los 10 niveles, de 1,5 millones de pasos cada uno y con la
-misma semilla, de modo que solo cambian los dos hiperparámetros. Hago el barrido
-con PPO y no con DQN porque cada combinación tarda unos 15 minutos frente a
-varias horas. Para cada combinación registro el éxito en la evaluación final, el
-éxito medio durante el entrenamiento (rapidez y estabilidad) y los pasos hasta
-el queso. Elijo la combinación
-con más éxito en la evaluación y, si hay empate, la que llega con menos pasos;
-esa configuración se vuelve a entrenar con 5 millones de pasos y 3 semillas (P5).
+El barrido (P3) estudia los dos hiperparámetros de PPO que más influyen en el equilibrio entre aprender rápido y seguir explorando: la tasa de aprendizaje y el coeficiente de entropía $c_H$, con cinco valores cada uno (Anexo~\ref{sec:anexo-hiper}). La rejilla completa son 25 entrenamientos en los 10 niveles, de 1,5 millones de pasos cada uno y con la misma semilla, de modo que solo cambian los dos hiperparámetros. Hago el barrido con PPO y no con DQN porque cada combinación tarda unos 15 minutos frente a varias horas. Para cada combinación registro el éxito en la evaluación final, el éxito medio durante el entrenamiento (rapidez y estabilidad) y los pasos hasta el queso. Elijo la combinación con más éxito en la evaluación y, si hay empate, la que llega con menos pasos; esa configuración se vuelve a entrenar con 5 millones de pasos y 3 semillas (P4).
 
 \subsection{Criterio de evaluación}
 
-La evaluación se hace siempre aparte del entrenamiento, con el modelo final
-congelado y sin exploración añadida, en dos conjuntos de niveles: los de
-entrenamiento (\emph{vistos}) y niveles ilimitados (\emph{nuevos}). Se juegan
-100 episodios en cada conjunto, salvo en los experimentos de un solo nivel, que
-solo necesitan 10.
+La evaluación se hace siempre aparte del entrenamiento, con el modelo final congelado y sin exploración añadida, en dos conjuntos de niveles: los de entrenamiento (\emph{vistos}) y niveles ilimitados (\emph{nuevos}). Se juegan 100 episodios en cada conjunto, salvo en los experimentos de un solo nivel, que solo necesitan 10.
 
-La métrica principal es el \textbf{porcentaje de éxito}: la fracción de episodios
-en los que el ratón llega al queso antes de 500 pasos. Como la recompensa solo
-vale 10 al llegar, el retorno medio sin descontar es exactamente diez veces el
-éxito, así que el éxito resume lo mismo y se interpreta mejor. Como métrica
-secundaria uso los \textbf{pasos medios en los episodios con éxito}, que miden
-lo directo que es el camino. La \textbf{brecha de generalización} es la
-diferencia entre el éxito en niveles vistos y en niveles nuevos.
+La métrica principal es el \textbf{porcentaje de éxito}: la fracción de episodios en los que el ratón llega al queso antes de 500 pasos. Como la recompensa solo vale 10 al llegar, el retorno medio sin descontar es exactamente diez veces el éxito, así que el éxito resume lo mismo y se interpreta mejor. Como métrica secundaria uso los \textbf{pasos medios en los episodios con éxito}, que miden lo directo que es el camino. La \textbf{brecha de generalización} es la diferencia entre el éxito en niveles vistos y en niveles nuevos.
 
-Cada agente se evalúa con dos políticas: en DQN, la voraz ($\varepsilon=0$) y,
-de D4 a D7, también con $\varepsilon=0{,}05$, como en Atari~\cite{mnih2015},
-para ver si un poco de azar saca a la política de bucles; en PPO, sorteando la
-acción con la política aprendida (\emph{muestreo}, la forma natural de usar PPO)
-y eligiendo siempre la más probable (\emph{voraz}).
-El agente aleatorio (A1), con un 57\,\% de éxito en niveles nuevos, es la
-referencia que marca si un agente ha aprendido algo útil.
+Cada agente se evalúa con dos políticas: en DQN, la voraz ($\varepsilon=0$) y, de D4 a D7, también con $\varepsilon=0{,}05$, como en Atari~\cite{mnih2015}, para ver si un poco de azar saca a la política de bucles; en PPO, sorteando la acción con la política aprendida (\emph{muestreo}, la forma natural de usar PPO) y eligiendo siempre la más probable (\emph{voraz}). El agente aleatorio (A1), con un 57\,\% de éxito en niveles nuevos, es la referencia que marca si un agente ha aprendido algo útil.
 
 \subsection{Reproducibilidad}
 
-Cada ejecución guarda en \texttt{results/<experimento>/<fecha-hora>/} la
-configuración con sus metadatos (\emph{commit} de git, versiones, GPU y
-comando), una fila por episodio de entrenamiento y de evaluación en CSV y un
-resumen en JSON. Estos resultados en crudo están en el repositorio, y las
-figuras y la Tabla~\ref{tab:resumen} se generan a partir de ellos con
-\texttt{plot\_memoria.py}. Los modelos entrenados no se suben por su tamaño.
+Cada ejecución guarda en \texttt{results/<experimento>/<fecha-hora>/} la configuración con sus metadatos (\emph{commit} de git, versiones, GPU y comando), una fila por episodio de entrenamiento y de evaluación en CSV y un resumen en JSON. Estos resultados en crudo están en el repositorio, y las figuras y la Tabla~\ref{tab:resumen} se generan a partir de ellos con \texttt{plot\_memoria.py}. Los modelos entrenados no se suben por su tamaño.

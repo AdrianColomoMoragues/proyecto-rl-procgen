@@ -114,16 +114,15 @@ Identificadores como en la memoria (Anexo A). En todos: Maze en modo `easy`, eva
 | D5 | Double DQN + n = 3, 10 niveles, 400 k pasos | `ddqn3_impala_10niveles.yaml` | `ddqn3_impala_10niveles/20261128-144729` |
 | D6 | Double DQN + n = 3, 10 niveles, 1,2 M pasos | `ddqn3_impala_10niveles_1200k.yaml` | `ddqn3_impala_10niveles_1200k/20261128-171919` |
 | D7 | Double DQN + n = 5, más exploración | `ddqn5_impala_10niveles_explora.yaml` | `ddqn5_impala_10niveles_explora/20261130-190320` |
-| P1 | PPO, nivel 5, normalizando ventajas | `ppo_nivel5.yaml` | `ppo_nivel5/20261208-191144` |
-| P2 | PPO, nivel 5, sin normalizar | `ppo_nivel5_sin_norm.yaml` | `ppo_nivel5_sin_norm/20261208-210017` |
-| P3 | PPO, 10 niveles (hiperparámetros del paper) | `ppo_10niveles.yaml` | `ppo_10niveles/20261208-211922` |
-| P4 | Barrido lr × coeficiente de entropía | `ppo_barrido.yaml` | `ppo_barrido/20261209-185644` |
-| P5 | PPO, 10 niveles, mejor configuración, 3 semillas | `ppo_10niveles_mejor.yaml` | `ppo_10niveles_mejor/20261210-181947` |
-| P6 | P5 + penalización por paso (semillas 0 y 1) | `ppo_10niveles_penalizacion.yaml` | `ppo_10niveles_penalizacion/20261210-211922` |
-| P7 | PPO, 200 niveles, 25 M pasos | `ppo_200niveles.yaml` | `ppo_200niveles/20261209-052440` |
-| P8 | PPO, niveles ilimitados, 25 M pasos | `ppo_ilimitados.yaml` | `ppo_ilimitados/20261211-063704` |
-| P9 | P8 + 10 M pasos sin cambios (control) | `ppo_ilimitados_control.yaml` | `ppo_ilimitados_control/20261213-112506` |
-| P10 | P8 + 10 M pasos con γ = 0,99 y entropía 0,001 (**modelo final**) | `ppo_ilimitados_ajuste.yaml` | `ppo_ilimitados_ajuste/20261213-131303` |
+| P1 | PPO, nivel 5 | `ppo_nivel5.yaml` | `ppo_nivel5_sin_norm/20261208-210017` |
+| P2 | PPO, 10 niveles (hiperparámetros del paper) | `ppo_10niveles.yaml` | `ppo_10niveles/20261208-211922` |
+| P3 | Barrido lr × coeficiente de entropía | `ppo_barrido.yaml` | `ppo_barrido/20261209-185644` |
+| P4 | PPO, 10 niveles, mejor configuración, 3 semillas | `ppo_10niveles_mejor.yaml` | `ppo_10niveles_mejor/20261210-181947` |
+| P5 | P4 + penalización por paso (semillas 0 y 1) | `ppo_10niveles_penalizacion.yaml` | `ppo_10niveles_penalizacion/20261210-211922` |
+| P6 | PPO, 200 niveles, 25 M pasos | `ppo_200niveles.yaml` | `ppo_200niveles/20261209-052440` |
+| P7 | PPO, niveles ilimitados, 25 M pasos | `ppo_ilimitados.yaml` | `ppo_ilimitados/20261211-063704` |
+| P8 | P7 + 10 M pasos sin cambios (control) | `ppo_ilimitados_control.yaml` | `ppo_ilimitados_control/20261213-112506` |
+| P9 | P7 + 10 M pasos con γ = 0,99 y entropía 0,001 (**modelo final**) | `ppo_ilimitados_ajuste.yaml` | `ppo_ilimitados_ajuste/20261213-131303` |
 
 Hardware: portátil con GPU NVIDIA RTX 5080 Laptop, Windows 11. Velocidad orientativa: DQN 30–180 pasos/s y PPO ~1 500–2 000 pasos/s.
 
