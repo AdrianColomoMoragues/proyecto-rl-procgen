@@ -29,6 +29,19 @@ def make_run_dir(experiment, root=None):
     return run_dir
 
 
+def last_run(experiment, pattern="models/*.pt", root=None):
+    """Carpeta más reciente de results/<experiment>/ que contenga `pattern`.
+
+    Las carpetas se llaman <YYYYmmdd-HHMMSS>, así que la última en orden alfabético
+    es la más reciente. Lanza FileNotFoundError si no hay ninguna.
+    """
+    base = (Path(root) if root is not None else RESULTS_ROOT) / experiment
+    runs = sorted(d for d in base.glob("*") if d.is_dir() and any(d.glob(pattern)))
+    if not runs:
+        raise FileNotFoundError(f"No hay ejecuciones con {pattern} en {base}")
+    return runs[-1]
+
+
 def _git_commit():
     """Commit actual (abreviado) o None si no hay repositorio git."""
     try:

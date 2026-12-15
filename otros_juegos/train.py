@@ -19,13 +19,9 @@ import json
 from pathlib import Path
 
 from maze_ppo_train import train_ppo
+from utils.results import last_run
 
 CONFIGS = Path(__file__).parent / 'configs'
-
-
-def last_run(experiment):
-    runs = sorted(Path('results', experiment).glob('*/summary.json'))
-    return runs[-1].parent if runs else None
 
 
 def main():
@@ -42,14 +38,16 @@ def main():
 
     # train_ppo imprime el éxito; aquí se añade la recompensa media (lo que cuenta en juegos de puntuación)
     from utils.config import load_config
-    run_dir = last_run(load_config(config_file)['experiment'])
-    if run_dir:
-        summary = json.loads((run_dir / 'summary.json').read_text(encoding='utf-8'))
-        print('\nRecompensa media por episodio (media ± desviación entre semillas)')
-        for key, s in summary.items():
-            if isinstance(s, dict) and 'mean_reward' in s:
-                r = s['mean_reward']
-                print(f"{key:13}: {r['mean']:.2f} ± {r['std']:.2f}")
+    try:
+        run_dir = last_run(load_config(config_file)['experiment'], pattern='summary.json')
+    except FileNotFoundError:
+        return
+    summary = json.loads((run_dir / 'summary.json').read_text(encoding='utf-8'))
+    print('\nRecompensa media por episodio (media ± desviación entre semillas)')
+    for key, s in summary.items():
+        if isinstance(s, dict) and 'mean_reward' in s:
+            r = s['mean_reward']
+            print(f"{key:13}: {r['mean']:.2f} ± {r['std']:.2f}")
 
 
 if __name__ == '__main__':

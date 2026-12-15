@@ -42,7 +42,7 @@ RUNS = {
 AZAR_NUEVOS = 0.574     # agente aleatorio en laberintos nuevos (results/random_maze, 5 semillas)
 
 # Colores (paleta categórica de referencia, en orden fijo) y tintas de texto
-C1, C2, C3, C4 = '#257de0', '#f47230', '#00b894', '#6a4ce2'
+C1, C2 = '#257de0', '#f47230'
 TEXT, TEXT2, GRID = '#191919', '#666666', '#e6e6e6'
 SEQ = LinearSegmentedColormap.from_list('azul', ['#f2f7fd', '#a9cbf2', '#257de0', '#0b3a73'])
 

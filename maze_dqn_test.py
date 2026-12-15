@@ -22,14 +22,7 @@ import gymnasium as gym
 import envs  # registra Procgen-v0
 from agents.dqn_agent import DQNAgent
 from utils.evaluation import summarize
-
-
-def last_run(experiment):
-    """Carpeta más reciente de results/<experiment>/ que tenga modelo entrenado."""
-    runs = sorted(Path('results', experiment).glob('*/models/dqn_seed*.pt'))
-    if not runs:
-        raise FileNotFoundError(f'No hay modelos en results/{experiment}/')
-    return runs[-1].parents[1]
+from utils.results import last_run
 
 
 def test_dqn(run_dir, niveles='train', total_episodes=3, fps=8, seed=0, epsilon=0.0, ventana=True):

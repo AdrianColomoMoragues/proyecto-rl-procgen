@@ -10,8 +10,7 @@ imageio==2.38.0
 matplotlib==3.10.9
 pandas==2.3.3
 pytest==9.2.0
+plotly==7.2.0        # maze_ppo_sweep.py y plot_results_html.py
 
 # PyTorch con CUDA 12.8 (RTX serie 50), instalar aparte:
 # pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
-# pip install plotly
-# python plot_results_html.py

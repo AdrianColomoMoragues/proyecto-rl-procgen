@@ -15,18 +15,11 @@ from pathlib import Path
 warnings.filterwarnings('ignore')  # avisos del gym antiguo
 
 import gymnasium as gym
-import numpy as np
 
 import envs  # registra Procgen-v0
 from agents.ppo_agent import PPOAgent
 from utils.evaluation import summarize
-
-
-def last_run(juego):
-    runs = sorted(Path('results', 'otros_juegos', juego).glob('*/models/ppo_seed*.pt'))
-    if not runs:
-        raise FileNotFoundError(f'No hay modelos en results/otros_juegos/{juego}/')
-    return runs[-1].parents[1]
+from utils.results import last_run
 
 
 def test_juego(run_dir, niveles='train', total_episodes=3, fps=15, seed=0, greedy=False, ventana=True):
@@ -62,5 +55,5 @@ if __name__ == '__main__':
     parser.add_argument('--greedy', action='store_true')
     parser.add_argument('--sin-ventana', action='store_true')
     args = parser.parse_args()
-    test_juego(args.run or last_run(args.juego), args.niveles, args.episodios, args.fps,
+    test_juego(args.run or last_run(f'otros_juegos/{args.juego}'), args.niveles, args.episodios, args.fps,
                seed=args.semilla, greedy=args.greedy, ventana=not args.sin_ventana)
