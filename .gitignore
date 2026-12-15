@@ -20,3 +20,8 @@ memoria/*.toc
 memoria/*.lof
 memoria/*.lot
 copia_con_normalizacion/
+
+# Documentos personales (no se suben al repositorio)
+docs/diario.md
+docs/apuntes_exposicion.md
+docs/destacar_memoria.md
