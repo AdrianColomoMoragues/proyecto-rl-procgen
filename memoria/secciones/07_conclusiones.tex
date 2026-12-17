@@ -6,7 +6,7 @@ He implementado desde cero DQN y PPO y los he aplicado a Procgen Maze. Las respu
 
 \begin{itemize}
 	\item \textbf{Pregunta 1.} Sí: los dos métodos aprenden a resolver un laberinto concreto, en 20 pasos, pero solo con una red capaz de localizar al ratón. La red original de DQN no lo consigue y la red IMPALA sí, lo que muestra que la arquitectura convolucional es tan importante como el algoritmo.
-	\item \textbf{Pregunta 2.} PPO funciona mejor que DQN en este entorno: con 10 niveles resuelve 9 o los 10 frente a un máximo de 8 de DQN, y lo hace en menos de una hora frente a varias. La clave es una exploración más rica, gracias a la política estocástica y a los 64 entornos en paralelo.
+	\item \textbf{Pregunta 2.} PPO funciona mejor que DQN en este entorno, también con los mismos pasos: con 10 niveles resuelve 9 o los 10 frente a un máximo de 8 de DQN, y lo hace en menos de una hora frente a varias. La clave es una exploración más rica, gracias a la política estocástica y a los 64 entornos en paralelo.
 	\item \textbf{Pregunta 3.} La generalización depende sobre todo de la variedad de los datos de entrenamiento. Con 1, 10 o 200 niveles el agente memoriza y en laberintos nuevos queda por debajo o cerca del azar; solo con niveles	ilimitados la brecha desaparece y llega al 86\,\% en laberintos nuevos; continuando el entrenamiento con $\gamma=0{,}99$ y menos entropía, al 96\,\% con recorridos unas tres veces más cortos.
 \end{itemize}
 
