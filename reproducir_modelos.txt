@@ -1,0 +1,144 @@
+REPRODUCIR LOS MODELOS DEL PROYECTO
+====================================
+Cómo volver a entrenar cada agente de la memoria, en el mismo orden en que se hizo.
+
+Antes de empezar
+----------------
+- Instalación: README.md (Python 3.10, requirements.txt y PyTorch aparte).
+- Todos los comandos se ejecutan desde la raíz del proyecto, con el .venv activado.
+- Comprobar que todo funciona:  python -m pytest
+- Cada ejecución crea una carpeta nueva:  results/<experimento>/<fecha-hora>/
+  con config.json, train.csv, eval.csv, summary.json y models/*.pt
+  (en las de PPO también updates.csv).
+- Los tiempos son los de una RTX 5080. Sin GPU, todo tarda muchísimo más.
+- Prueba corta de cualquier entrenamiento: añadir  --steps 50000  al final.
+- Que no entre en reposo durante los entrenamientos largos (Windows):
+      powercfg /change standby-timeout-ac 0
+
+
+0. BASELINE ALEATORIO
+---------------------
+  python maze_random_test.py                                                  (~30 s)
+  -> results/random_maze/   (5 semillas: ~54 % en 200 niveles, ~57 % en laberintos nuevos)
+
+
+1. DQN  (maze_dqn_train.py)
+---------------------------
+  Red Atari ("nature"), nivel 5, 200 000 pasos: NO aprende                    (~30 min)
+    python maze_dqn_train.py --config configs/dqn_maze.yaml
+    -> results/dqn_maze_nivel5/
+
+  Red IMPALA, nivel 5, 200 000 pasos: resuelve el nivel en 20 pasos           (~20 min)
+    python maze_dqn_train.py --config configs/dqn_maze_impala.yaml
+    -> results/dqn_impala_nivel5/
+
+  Red IMPALA, 200 niveles, 1 M de pasos: no aprende (por debajo del azar)     (~2,5 h)
+    python maze_dqn_train.py --config configs/dqn_maze_impala_200.yaml
+    -> results/dqn_impala_200niveles/
+
+  DQN, 10 niveles, 400 000 pasos                                              (~1,5 h)
+    python maze_dqn_train.py --config configs/dqn_impala_10niveles.yaml
+    -> results/dqn_impala_10niveles/
+
+  Double DQN + n-step 3, 10 niveles, 400 000 pasos                            (~1,2 h)
+    python maze_dqn_train.py --config configs/ddqn3_impala_10niveles.yaml
+    -> results/ddqn3_impala_10niveles/
+
+  Double DQN + n-step 3, 10 niveles, 1,2 M de pasos: 6/10 niveles (voraz)     (~3,5 h)
+    python maze_dqn_train.py --config configs/ddqn3_impala_10niveles_1200k.yaml
+    -> results/ddqn3_impala_10niveles_1200k/
+
+  Double DQN + n-step 5 + más exploración, 10 niveles, 1,2 M de pasos         (~11 h, ~5 GB de RAM)
+  8/10 niveles con ε = 0,05
+    python maze_dqn_train.py --config configs/ddqn5_impala_10niveles_explora.yaml
+    -> results/ddqn5_impala_10niveles_explora/
+
+
+2. PPO  (maze_ppo_train.py)
+---------------------------
+  P1 · nivel 5, 1 M de pasos: lo resuelve en 20 pasos                         (~10 min)
+    python maze_ppo_train.py --config configs/ppo_nivel5.yaml
+    -> results/ppo_nivel5_sin_norm/
+
+  P2 · 10 niveles, hiperparámetros del paper, 5 M de pasos: 9/10 niveles      (~1 h)
+    python maze_ppo_train.py --config configs/ppo_10niveles.yaml
+    -> results/ppo_10niveles/
+
+  P3 · barrido 5 x 5 (learning_rate x entropy_coef), 1,5 M de pasos cada uno  (~7-10 h, una noche)
+    python maze_ppo_sweep.py
+    -> results/ppo_barrido/   (sweep.csv, curves.csv y barrido.html)
+    Si se corta:      python maze_ppo_sweep.py --continuar results/ppo_barrido/<fecha-hora>
+    Solo la gráfica:  python maze_ppo_sweep.py --solo-grafica results/ppo_barrido/<fecha-hora>
+
+  P4 · mejor configuración del barrido (lr 1e-3), 3 semillas, 5 M de pasos    (~3 h)
+    python maze_ppo_train.py --config configs/ppo_10niveles_mejor.yaml
+    -> results/ppo_10niveles_mejor/   (models/ppo_seed0.pt, ppo_seed1.pt, ppo_seed2.pt)
+
+  P5 · P4 con penalización por paso de 0,01, 3 semillas                       (~3 h)
+    python maze_ppo_train.py --config configs/ppo_10niveles_penalizacion.yaml
+    -> results/ppo_10niveles_penalizacion/
+    (en la ejecución original solo terminaron las semillas 0 y 1)
+
+  P6 · 200 niveles, 25 M de pasos (protocolo del paper de Procgen)            (~4,5 h)
+    python maze_ppo_train.py --config configs/ppo_200niveles.yaml
+    -> results/ppo_200niveles/
+
+  P7 · niveles ilimitados, 25 M de pasos                                      (~4,5 h; en mi PC tardó 13,5 h)
+    python maze_ppo_train.py --config configs/ppo_ilimitados.yaml
+    -> results/ppo_ilimitados/
+
+  P8 y P9 continúan desde el modelo de P7 (10 M de pasos más).
+  ¡OJO! Antes de lanzarlos, cambiar en los dos YAML la línea init_model para que
+  apunte a la carpeta de P7 que se acaba de crear:
+      init_model: results/ppo_ilimitados/<fecha-hora de P7>/models/ppo_seed{seed}.pt
+
+  P8 · control: 10 M de pasos más sin cambiar nada                            (~2 h)
+    python maze_ppo_train.py --config configs/ppo_ilimitados_control.yaml
+    -> results/ppo_ilimitados_control/
+
+  P9 · MODELO FINAL: 10 M de pasos más con γ = 0,99 y entropía 0,001          (~2,2 h)
+  96 % en laberintos nuevos
+    python maze_ppo_train.py --config configs/ppo_ilimitados_ajuste.yaml
+    -> results/ppo_ilimitados_ajuste/
+
+
+3. OTROS JUEGOS (ampliación, no entra en la memoria)
+----------------------------------------------------
+  CoinRun con la misma configuración de PPO, 200 niveles, 25 M de pasos       (~5 h)
+    python -m otros_juegos.train --juego coinrun
+    -> results/otros_juegos/coinrun/
+  También hay YAML para heist y chaser:  --juego heist  /  --juego chaser
+  Verlo jugar:  python -m otros_juegos.test --juego coinrun
+
+
+4. VER JUGAR A LOS MODELOS
+--------------------------
+  Por defecto se usa la última ejecución del experimento y el modelo de la semilla 0.
+
+  DQN:
+    python maze_dqn_test.py --experimento dqn_impala_nivel5
+    python maze_dqn_test.py --experimento ddqn5_impala_10niveles_explora --episodios 10 --epsilon 0.05
+
+  PPO:
+    python maze_ppo_test.py --experimento ppo_nivel5_sin_norm
+    python maze_ppo_test.py --experimento ppo_10niveles_mejor --episodios 10
+    python maze_ppo_test.py --experimento ppo_ilimitados_ajuste --niveles test --episodios 10
+
+  Opciones útiles:
+    --niveles test           laberintos que no ha visto
+    --greedy                 (PPO) la acción más probable, sin sortear
+    --epsilon 0.05           (DQN) un 5 % de acciones al azar
+    --semilla 1              cargar models/ppo_seed1.pt
+    --fps 5                  más despacio
+    --sin-ventana --episodios 100   solo los números, rápido
+
+
+5. FIGURAS Y TABLAS
+-------------------
+  Figuras y tabla de la memoria (docs/figuras/):
+    python plot_memoria.py
+    ¡OJO! plot_memoria.py lee las carpetas de results/ con su fecha-hora (diccionario RUNS,
+    al principio del archivo). Si se vuelve a entrenar, hay que cambiar esas rutas.
+
+  Curvas interactivas de los entrenamientos de DQN (results/dqn_experiments.html):
+    python plot_results_html.py
