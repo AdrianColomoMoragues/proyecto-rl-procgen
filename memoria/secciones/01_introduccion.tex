@@ -17,6 +17,8 @@ red convolucional localiza al ratón, lo que consigue la red
 IMPALA~\cite{espeholt2018impala} y no la de DQN original~\cite{mnih2015}; que con
 varios niveles PPO supera claramente a DQN, y que solo al entrenar con niveles
 ilimitados desaparece la diferencia entre niveles vistos y nuevos, como ya
-observaron Cobbe et al.~\cite{cobbe2020procgen}.
+observaron Cobbe et al.~\cite{cobbe2020procgen}. El agente final, entrenado así
+y ajustado con un descuento $\gamma$ menor y menos entropía, llega al queso en
+el 96\,\% de los laberintos nuevos, con recorridos unas tres veces más cortos.
 
 El código, las configuraciones y los resultados en crudo están disponibles en \url{https://github.com/AdrianColomoMoragues/proyecto-rl-procgen}.
