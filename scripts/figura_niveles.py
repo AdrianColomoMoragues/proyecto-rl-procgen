@@ -6,6 +6,8 @@ Cuatro paneles:
      para que se vea que tamaño y forma cambian de un nivel a otro;
   d) el recorrido del modelo final (P9) en un laberinto nuevo, con la acción
      más probable (política voraz).
+Con --portada genera además la imagen de la portada (docs/figuras/portada_mosaico.png):
+12 laberintos nuevos consecutivos con el recorrido de P9 (naranja si llega, rojo si no).
 
 La posición del ratón en cada paso se saca de las propias imágenes: en Maze
 solo se mueve el ratón, así que el fondo es el valor más frecuente de cada
@@ -81,6 +83,10 @@ def main():
                    help='semillas de los niveles de los paneles a, b y c')
     p.add_argument('--nuevo', type=int, default=1_000_017,
                    help='semilla del laberinto nuevo del panel d (fuera de los niveles 0-199)')
+    p.add_argument('--portada', action='store_true',
+                   help='genera también la imagen de la portada (mosaico de 12 laberintos)')
+    p.add_argument('--primero', type=int, default=1_000_017,
+                   help='semilla del primer laberinto del mosaico (se usan 12 consecutivas)')
     a = p.parse_args()
 
     cfg = yaml.safe_load(open(CONFIG, encoding='utf-8'))
@@ -116,6 +122,29 @@ def main():
     for ext in ('pdf', 'png'):
         fig.savefig(SALIDA / f'fig0_niveles.{ext}', dpi=200, bbox_inches='tight')
     print(f'Figura guardada en {SALIDA}/fig0_niveles.pdf (panel d: {resultado}, {len(puntos)} posiciones)')
+    if a.portada:
+        portada(agente, a.primero)
+
+
+
+def portada(agente, primero, filas=3, columnas=4):
+    """Mosaico de laberintos nuevos consecutivos con el recorrido voraz de P9."""
+    fig, ejes = plt.subplots(filas, columnas, figsize=(2 * columnas, 2 * filas))
+    llega = 0
+    for k, eje in enumerate(ejes.flat):
+        inicio, puntos, pasos, exito = recorrido(agente, primero + k)
+        llega += exito
+        eje.imshow(inicio)
+        if puntos:
+            xs, ys = zip(*puntos)
+            color = '#ff7f0e' if exito else '#d62728'
+            eje.plot(xs, ys, color=color, lw=2.2, alpha=0.9)
+            if exito:  # en los bucles la salida no se detecta bien: solo se marca en los éxitos
+                eje.plot(xs[0], ys[0], 'o', color='white', mec='black', ms=5)
+        eje.set_axis_off()
+    fig.subplots_adjust(wspace=0.04, hspace=0.04, left=0, right=1, top=1, bottom=0)
+    fig.savefig(SALIDA / 'portada_mosaico.png', dpi=200, bbox_inches='tight', pad_inches=0)
+    print(f'Portada guardada en {SALIDA}/portada_mosaico.png: llega en {llega} de {filas * columnas}')
 
 
 if __name__ == '__main__':
