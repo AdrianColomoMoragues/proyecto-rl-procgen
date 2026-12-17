@@ -6,6 +6,7 @@ Autor: Adrián Colomo Moragues.
 Implementación propia (PyTorch, sin Stable-Baselines3) de **DQN** (con Double DQN y retorno a *n* pasos) y **PPO** (con GAE) para el juego *Maze* de [Procgen](https://github.com/openai/procgen) (Cobbe et al., 2020): un ratón debe llegar al queso a partir de la imagen de 64 × 64 píxeles. Se estudia si el agente aprende los laberintos y si generaliza a laberintos que no ha visto según el número de niveles de entrenamiento (1, 10, 200 o ilimitados).
 
 - 📄 Memoria: [`memoria/main.pdf`](memoria/main.pdf)
+- 🔁 Cómo volver a entrenar cada modelo (comandos, tiempos y carpetas): [`reproducir_modelos.txt`](reproducir_modelos.txt)
 
 ## Resultados principales
 
@@ -98,7 +99,15 @@ Cada ejecución crea `results/<experimento>/<fecha-hora>/` con:
 | `eval.csv` | una fila por episodio de evaluación (niveles vistos y nuevos) |
 | `summary.json` | resumen: media ± desviación entre semillas |
 
-Los modelos entrenados (`models/*.pt`) no se suben por su tamaño. Para ver jugar a un agente hay que entrenarlo antes y después ejecutar, por ejemplo, `python maze_ppo_test.py --experimento ppo_10niveles_mejor --episodios 5`.
+Se incluyen tres modelos entrenados para ver jugar a los agentes sin entrenarlos (el resto de `models/*.pt` no se sube por su tamaño):
+
+| Modelo | Comando |
+|---|---|
+| DQN (IMPALA), nivel 5 | `python maze_dqn_test.py --experimento dqn_impala_nivel5` |
+| PPO, 10 niveles (P4, semilla 0) | `python maze_ppo_test.py --experimento ppo_10niveles_mejor --episodios 10` |
+| PPO, niveles ilimitados (P9, **modelo final**) | `python maze_ppo_test.py --experimento ppo_ilimitados_ajuste --niveles test --episodios 10` |
+
+Para entrenar los demás, ver [`reproducir_modelos.txt`](reproducir_modelos.txt).
 
 ## Experimentos de la memoria
 
