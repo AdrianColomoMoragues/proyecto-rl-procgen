@@ -4,7 +4,8 @@ import numpy as np
 import pytest
 import torch
 
-from agents.dqn_agent import DQNAgent, ImpalaQNetwork, QNetwork
+from agents.dqn_agent import DQNAgent
+from agents.networks import ImpalaQNetwork, QNetwork
 from agents.replay_buffer import ReplayBuffer
 
 

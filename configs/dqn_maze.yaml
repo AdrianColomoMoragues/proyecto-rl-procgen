@@ -23,7 +23,7 @@ train:
   total_steps: 200000
   levels: {start_level: 5, num_levels: 1}   # solo el nivel 5 (aleatorio: 40 % de éxito)
 
-seeds: [0]                     # una semilla para la prueba; después, 5
+seeds: [0]                     # una semilla (punto de control)
 
 eval:
   episodes: 10                 # evaluación voraz (ε = 0) al terminar

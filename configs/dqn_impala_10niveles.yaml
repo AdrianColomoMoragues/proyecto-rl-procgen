@@ -1,5 +1,4 @@
 # DQN con la red IMPALA en Procgen Maze · 10 niveles (comparación de mejoras)
-# Double DQN + multi-step (n = 3) con la red IMPALA en Procgen Maze · 10 niveles (comparación de mejoras)
 experiment: dqn_impala_10niveles
 
 agent:

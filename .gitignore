@@ -25,3 +25,7 @@ copia_con_normalizacion/
 docs/diario.md
 docs/apuntes_exposicion.md
 docs/destacar_memoria.md
+
+# PyCharm y notas personales
+.idea/
+ejecucion.txt

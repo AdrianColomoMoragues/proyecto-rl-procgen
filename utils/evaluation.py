@@ -6,7 +6,7 @@
 import numpy as np
 
 def summarize(results):
-    """Metricas de los episodios de UNA semilla"""
+    """Métricas de los episodios de UNA semilla."""
     rewards = np.array([r['reward'] for r in results])
     steps = np.array([r['steps'] for r in results])
     success = np.array([r['success'] for r in results])

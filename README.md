@@ -6,7 +6,6 @@ Autor: Adrián Colomo Moragues.
 Implementación propia (PyTorch, sin Stable-Baselines3) de **DQN** (con Double DQN y retorno a *n* pasos) y **PPO** (con GAE) para el juego *Maze* de [Procgen](https://github.com/openai/procgen) (Cobbe et al., 2020): un ratón debe llegar al queso a partir de la imagen de 64 × 64 píxeles. Se estudia si el agente aprende los laberintos y si generaliza a laberintos que no ha visto según el número de niveles de entrenamiento (1, 10, 200 o ilimitados).
 
 - 📄 Memoria: [`memoria/main.pdf`](memoria/main.pdf)
-- 📓 Diario del proyecto (decisiones, problemas y documentación de cada archivo): [`docs/diario.md`](docs/diario.md)
 
 ## Resultados principales
 
@@ -58,7 +57,8 @@ envs/
 agents/
   random_agent.py        agente aleatorio (baseline)
   replay_buffer.py       memoria de repetición de DQN (con retorno a n pasos)
-  dqn_agent.py           redes (Atari "nature" e IMPALA) y DQNAgent (Double DQN, multi-step)
+  networks.py            redes convolucionales (Atari "nature" e IMPALA), comunes a DQN y PPO
+  dqn_agent.py           DQNAgent (Double DQN, multi-step)
   ppo_agent.py           PPOAgent: actor y crítico, GAE y objetivo recortado
 utils/                   lectura de YAML, guardado de resultados (CSV/JSON) y resúmenes
 configs/                 un YAML por experimento (hiperparámetros, niveles, semillas y evaluación)
@@ -72,7 +72,7 @@ plot_memoria.py          figuras y tabla de la memoria (docs/figuras/)
 plot_results_html.py     curvas interactivas de los entrenamientos (plotly)
 results/                 resultados en crudo de cada ejecución
 memoria/                 memoria en LaTeX
-docs/                    diario del proyecto y figuras
+docs/figuras/            figuras de la memoria
 ```
 
 ## Cómo se ejecuta un experimento
@@ -134,7 +134,7 @@ Hardware: portátil con GPU NVIDIA RTX 5080 Laptop, Windows 11. Velocidad orient
 - L. Espeholt et al. *IMPALA: Scalable Distributed Deep-RL with Importance Weighted Actor-Learner Architectures*. ICML 2018.
 - Apuntes de la asignatura: Tema 6 (MDP y aprendizaje por refuerzo) y Tema 7 (Deep Q-Networks; gradiente de política).
 
-La lista completa está en la memoria y en el diario.
+La lista completa está en la memoria.
 
 ## Uso de IA
 

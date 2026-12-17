@@ -3,7 +3,6 @@
     Lee los CSV de results/ y escribe en docs/figuras/:
 
         fig1_dqn_vs_ppo.pdf       DQN frente a PPO en 10 niveles (éxito en entrenamiento)
-        fig2_colapso.pdf          PPO en el nivel 5 con y sin normalizar ventajas (éxito y entropía)
         fig3_barrido.pdf          barrido lr × entropía (dos mapas de calor)
         fig4_brecha.pdf           niveles de entrenamiento frente a laberintos nuevos (1/10/200/ilimitados)
         fig5_penalizacion.pdf     PPO con y sin penalización por paso
@@ -32,7 +31,6 @@ RUNS = {
     'ppo_10': R / 'ppo_10niveles/20261208-211922',
     'ppo_10_mejor': R / 'ppo_10niveles_mejor/20261210-181947',
     'ppo_10_pen': R / 'ppo_10niveles_penalizacion/20261210-211922',
-    'ppo_n5_norm': R / 'ppo_nivel5/20261208-191144',
     'ppo_n5': R / 'ppo_nivel5_sin_norm/20261208-210017',
     'ppo_200': R / 'ppo_200niveles/20261209-052440',
     'ppo_inf': R / 'ppo_ilimitados/20261211-063704',
@@ -125,36 +123,6 @@ def fig_dqn_vs_ppo():
     ax.set_title('DQN frente a PPO · 10 niveles (0–9)', loc='left')
     ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.22), ncol=2)
     save(fig, 'fig1_dqn_vs_ppo')
-
-
-# ----------------------------------------------------------------------------- figura 2
-def fig_colapso():
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(6.3, 2.4), sharex=True)
-    for run, label, color in [('ppo_n5_norm', 'Normalizando ventajas', C2),
-                              ('ppo_n5', 'Sin normalizar', C1)]:
-        t = read(run, 'train.csv')
-        u = read(run, 'updates.csv')
-        t['update'] = (t['step'] - 1) // 16384 + 1
-        u = u[u['update'] > 1]      # en la 1.ª solo terminan los episodios cortos (con queso)
-        succ = t.groupby('update')['success'].mean().reindex(u['update'])
-        a1.plot(u['step'] / 1e3, succ.values, color=color, label=label)
-        a2.plot(u['step'] / 1e3, u['entropy'], color=color, label=label)
-    a1.set_ylim(-0.02, 1.05)
-    a1.yaxis.set_major_formatter(PCT)
-    a1.set_ylabel('Éxito en entrenamiento')
-    a1.set_title('a) Éxito por actualización', loc='left')
-    a2.axhline(np.log(4), color=TEXT2, lw=0.8, ls=':')
-    a2.text(1000, np.log(4) + 0.04, 'máximo (política uniforme) = ln 4', color=TEXT2, fontsize=7, ha='right')
-    a2.set_ylim(-0.05, 1.62)
-    a2.set_ylabel('Entropía de la política')
-    a2.set_title('b) Entropía', loc='left')
-    for a in (a1, a2):
-        a.set_xlabel('Pasos de entorno (miles)')
-    a1.legend(loc='center left')
-    fig.suptitle('PPO en el nivel 5: el colapso al normalizar ventajas casi constantes',
-                 x=0.01, ha='left', fontsize=9.5)
-    fig.tight_layout()
-    save(fig, 'fig2_colapso')
 
 
 # ----------------------------------------------------------------------------- figura 3
@@ -321,7 +289,6 @@ def tabla_resumen():
 if __name__ == '__main__':
     print('Figuras en', OUT)
     fig_dqn_vs_ppo()
-    fig_colapso()
     fig_barrido()
     fig_brecha()
     fig_penalizacion()

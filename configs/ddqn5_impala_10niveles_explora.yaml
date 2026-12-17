@@ -16,14 +16,14 @@ agent:
     target_update_freq: 1000
     epsilon_start: 1.0
     epsilon_end: 0.1             # antes 0,05: seguir explorando todo el entrenamiento
-    epsilon_decay_steps: 300000  # antes 100 000: ε ≈ 0,40 a los 100 000 pasos y ≈ 0,10 a los 300 000
+    epsilon_decay_steps: 300000  # antes 100 000: ε ≈ 0,75 a los 100 000 pasos, ≈ 0,43 a los 300 000 y ≈ 0,12 al final
 
 env:
   env_name: maze
   distribution_mode: easy
 
 train:
-  total_steps: 1200000           # igual que ddqn3_impala_10niveles_1200k para comparar (~3 h a ~120 pasos/s)
+  total_steps: 1200000           # igual que ddqn3_impala_10niveles_1200k para comparar (tardó ~11 h: la memoria de 200 000 ocupa ~5 GB)
   levels: {start_level: 0, num_levels: 10}   # niveles 0-9
 
 seeds: [0]

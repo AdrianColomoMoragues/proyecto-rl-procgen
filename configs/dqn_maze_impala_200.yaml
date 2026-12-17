@@ -24,7 +24,7 @@ train:
   total_steps: 1000000           # 1 millón de pasos (~1,5-2 h en la RTX 5080)
   levels: {start_level: 0, num_levels: 200}   # 200 niveles de entrenamiento (como el paper en modo easy)
 
-seeds: [0]                       # una semilla de momento; después, más
+seeds: [0]                       # una semilla
 
 eval:
   episodes: 100                  # ahora cada episodio es un laberinto distinto: hacen falta más episodios

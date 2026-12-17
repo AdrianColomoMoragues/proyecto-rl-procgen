@@ -13,7 +13,7 @@ import torch
 import torch.nn as nn
 from torch.distributions import Categorical
 
-from agents.dqn_agent import NETWORKS
+from agents.networks import NETWORKS   # las mismas redes que DQN
 
 
 def generalized_advantage_estimation(rewards, values, dones, gamma, lam, last_value):
@@ -61,7 +61,7 @@ def clipped_policy_loss(log_probabilities, old_log_probs, advantages, clip_epsil
 class CategoricalPolicy(nn.Module):
     """Red de política (actor): imagen -> un logit por acción -> Categorical.
 
-    Como CategoricalPolicy del Tema 7, pero con la red convolucional de DQN
+    Como CategoricalPolicy del Tema 7, pero con la red convolucional de agents/networks.py
     (IMPALA o Atari) en lugar de capas densas: sus n salidas son ahora logits.
     """
 
@@ -244,6 +244,9 @@ class PPOAgent():
             for t in range(T):
                 actions, log_probs, values = self.act_batch(states)        # ① act
                 next_states, rewards, terminated, truncated, info = self.env.step(actions)  # ②
+                # Fin del episodio por llegar al queso (terminated) o por los 500 pasos
+                # (truncated). Simplificación: los dos se tratan como final, así que en el
+                # truncado GAE no estima con V lo que faltaba (lo explica la memoria, §2).
                 dones = terminated | truncated
                 batch['states'][t] = states                                 # ③ guardar
                 batch['actions'][t] = actions

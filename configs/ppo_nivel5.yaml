@@ -1,5 +1,5 @@
 # PPO con la red IMPALA en Procgen Maze · punto de control: aprender UN nivel (el 5)
-experiment: ppo_nivel5_sin_norm  # nombre de la carpeta en results/ (ahí está la ejecución de P2)
+experiment: ppo_nivel5_sin_norm  # nombre de la carpeta en results/ (ahí está la ejecución de P1)
 
 agent:
   type: ppo
