@@ -4,10 +4,14 @@
 
 \subsection{Procgen Maze}
 
-Procgen~\cite{cobbe2020procgen,procgenrepo} es un conjunto de 16 videojuegos en 2D cuyos niveles se generan de forma procedural: cada nivel queda determinado por un número entero, su \emph{semilla}, de modo que la misma semilla produce siempre el mismo nivel. En \emph{Maze} el jugador controla a un ratón que debe encontrar el único queso del laberinto. La forma del laberinto, su tamaño y la posición del queso cambian de un nivel a otro. Utilizo el modo de dificultad \texttt{easy}, que Cobbe et al.\ proponen para experimentar con menos recursos de cómputo.
+Procgen~\cite{cobbe2020procgen,procgenrepo} es un conjunto de 16 videojuegos en 2D cuyos niveles se generan de forma procedural: cada nivel queda determinado por un número entero, su \emph{semilla}, de modo que la misma semilla produce siempre el mismo nivel. En \emph{Maze} el jugador controla a un ratón que debe encontrar el único queso del laberinto. La forma del laberinto, su tamaño, su aspecto y la posición del queso cambian de un nivel a otro (Figura~\ref{fig:niveles}). Utilizo el modo de dificultad \texttt{easy}, que Cobbe et al.\ proponen para experimentar con menos recursos de cómputo.
 
-% PENDIENTE: cuando exista docs/figuras/fig0_niveles.pdf, añadir la figura
-% de los niveles y citarla en el párrafo anterior con (Figura~\ref{fig:niveles}).
+\begin{figure}[t]
+	\centering
+	\includegraphics[width=\linewidth]{fig0_niveles}
+	\caption{Procgen Maze en modo \texttt{easy}. a)~Observación de $64\times64$ píxeles que recibe el agente: el ratón, abajo a la izquierda, ocupa solo unos pocos píxeles. b) y c)~Otros dos niveles, con distinto tamaño, forma y aspecto. d)~Recorrido del agente final (P9) con la acción más probable en un laberinto que no ha visto, desde el círculo hasta el queso.}
+	\label{fig:niveles}
+\end{figure}
 
 \subsection{Formulación como MDP}
 
@@ -46,7 +50,7 @@ que es mayor cuanto antes llegue el ratón: maximizar el retorno equivale a enco
 \subsection{Protocolo de entrenamiento y evaluación}
 \label{sec:protocolo}
 
-Procgen permite elegir qué niveles usa el entorno con dos parámetros, \texttt{start\_level} ($s$) y \texttt{num\_levels} ($n$): en cada episodio se sortea un nivel entre $s$ y $s+n-1$, y con $n=0$ los niveles son ilimitados. Entreno con cuatro conjuntos de niveles: uno solo (el nivel~5), 10 (niveles 0--9), 200 (niveles 0--199, el protocolo \texttt{easy} de Cobbe et al.~\cite{cobbe2020procgen}) e ilimitados. Para medir la generalización evalúo siempre también con niveles ilimitados: la semilla se sortea entre más de $2\,000$ millones de valores, así que en la práctica son laberintos que el agente no ha visto. La diferencia entre el éxito en los niveles de entrenamiento y en estos niveles nuevos es la \emph{brecha de generalización}.
+Procgen permite elegir qué niveles usa el entorno con dos parámetros, \texttt{start\_level} ($s$) y \texttt{num\_levels} ($n$): en cada episodio se sortea un nivel entre $s$ y $s+n-1$, y con $n=0$ los niveles son ilimitados. Entreno con cuatro conjuntos de niveles: uno solo (el nivel~5), 10 (niveles 0--9), 200 (niveles 0--199, el protocolo \texttt{easy} de Cobbe et al.~\cite{cobbe2020procgen}) e ilimitados. Para medir la generalización evalúo siempre también con niveles ilimitados: la semilla se sortea entre más de $2\,000$ millones de valores, así que en la práctica son laberintos que el agente no ha visto. La diferencia entre el éxito en los niveles de entrenamiento y en estos niveles nuevos es la \emph{brecha de generalización}: es el sobreajuste del Tema~4~\cite{tema4}, y su remedio de conseguir más datos equivale aquí a entrenar con más niveles.
 
 \subsection{Adaptación a Gymnasium}
 

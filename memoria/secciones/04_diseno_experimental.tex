@@ -26,4 +26,4 @@ Cada agente se evalúa con dos políticas: en DQN, la voraz ($\varepsilon=0$) y,
 
 \subsection{Reproducibilidad}
 
-Cada ejecución guarda en \texttt{results/<experimento>/<fecha-hora>/} la configuración con sus metadatos (\emph{commit} de git, versiones, GPU y comando), una fila por episodio de entrenamiento y de evaluación en CSV y un resumen en JSON. Estos resultados en crudo están en el repositorio, y las figuras y la Tabla~\ref{tab:resumen} se generan a partir de ellos con \texttt{plot\_memoria.py}. Los modelos entrenados no se suben por su tamaño.
+Cada ejecución guarda en \texttt{results/<experimento>/<fecha-hora>/} la configuración con sus metadatos (\emph{commit} de git, versiones, GPU y comando), una fila por episodio de entrenamiento y de evaluación en CSV y un resumen en JSON. Estos resultados en crudo están en el repositorio, y las figuras y la Tabla~\ref{tab:resumen} se generan a partir de ellos con \texttt{plot\_memoria.py} (la Figura~\ref{fig:niveles}, con \texttt{scripts/figura\_niveles.py}). Los modelos entrenados no se suben por su tamaño.

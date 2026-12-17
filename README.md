@@ -64,7 +64,7 @@ agents/
 utils/                   lectura de YAML, guardado de resultados (CSV/JSON) y resúmenes
 configs/                 un YAML por experimento (hiperparámetros, niveles, semillas y evaluación)
 tests/                   pruebas con pytest
-scripts/                 probar el entorno y medir la velocidad del entrenamiento
+scripts/                 probar el entorno, medir la velocidad y la figura de los laberintos (figura_niveles.py)
 maze_random_test.py      baseline aleatorio
 maze_dqn_train.py        entrenar y evaluar DQN         maze_dqn_test.py   ver jugar a un modelo de DQN
 maze_ppo_train.py        entrenar y evaluar PPO         maze_ppo_test.py   ver jugar a un modelo de PPO
